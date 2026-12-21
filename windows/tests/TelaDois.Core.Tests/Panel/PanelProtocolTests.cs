@@ -1,0 +1,81 @@
+using System.Text.Json;
+using TelaDois.Core.Media;
+using TelaDois.Core.Panel;
+
+namespace TelaDois.Core.Tests.Panel;
+
+public class PanelProtocolTests
+{
+    private static readonly DateTimeOffset T0 = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+
+    private static MediaState Playing(TimeSpan position, TimeSpan duration) =>
+        new(MediaPlayback.Playing, "Maré Alta", "Trio Litoral", "Spotify", position, duration, T0, null);
+
+    [Fact]
+    public void Hello_tem_tipo_e_versao()
+    {
+        using var doc = JsonDocument.Parse(PanelProtocol.Hello());
+        Assert.Equal("hello", doc.RootElement.GetProperty("type").GetString());
+        Assert.Equal(1, doc.RootElement.GetProperty("version").GetInt32());
+    }
+
+    [Fact]
+    public void Media_sem_nada_tocando_so_tem_estado()
+    {
+        using var doc = JsonDocument.Parse(PanelProtocol.Media(MediaState.None, "", T0));
+        Assert.Equal("media", doc.RootElement.GetProperty("type").GetString());
+        Assert.Equal("none", doc.RootElement.GetProperty("state").GetString());
+        Assert.False(doc.RootElement.TryGetProperty("title", out _));
+    }
+
+    [Fact]
+    public void Media_tocando_avanca_a_posicao_ate_agora()
+    {
+        var json = PanelProtocol.Media(Playing(TimeSpan.FromSeconds(97), TimeSpan.FromSeconds(214)), "abc123", T0.AddSeconds(5));
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        Assert.Equal("playing", root.GetProperty("state").GetString());
+        Assert.Equal("Maré Alta", root.GetProperty("title").GetString());
+        Assert.Equal("Trio Litoral", root.GetProperty("artist").GetString());
+        Assert.Equal("Spotify", root.GetProperty("app").GetString());
+        Assert.Equal(102_000, root.GetProperty("positionMs").GetInt64());
+        Assert.Equal(214_000, root.GetProperty("durationMs").GetInt64());
+        Assert.Equal("abc123", root.GetProperty("coverId").GetString());
+        Assert.Equal(T0.AddSeconds(5).ToUnixTimeMilliseconds(), root.GetProperty("sentAt").GetInt64());
+    }
+
+    [Fact]
+    public void Media_posicao_nao_passa_da_duracao()
+    {
+        var json = PanelProtocol.Media(Playing(TimeSpan.FromSeconds(210), TimeSpan.FromSeconds(214)), "", T0.AddMinutes(1));
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal(214_000, doc.RootElement.GetProperty("positionMs").GetInt64());
+    }
+
+    [Fact]
+    public void Media_pausado_nao_avanca()
+    {
+        var paused = Playing(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(214)) with { Playback = MediaPlayback.Paused };
+        using var doc = JsonDocument.Parse(PanelProtocol.Media(paused, "", T0.AddMinutes(1)));
+        Assert.Equal("paused", doc.RootElement.GetProperty("state").GetString());
+        Assert.Equal(30_000, doc.RootElement.GetProperty("positionMs").GetInt64());
+    }
+
+    [Theory]
+    [InlineData("""{"type":"cmd","action":"toggle"}""", MediaCommand.Toggle)]
+    [InlineData("""{"type":"cmd","action":"next"}""", MediaCommand.Next)]
+    [InlineData("""{"type":"cmd","action":"prev"}""", MediaCommand.Previous)]
+    public void ParseCommand_aceita_as_tres_acoes(string json, MediaCommand expected) =>
+        Assert.Equal(expected, PanelProtocol.ParseCommand(json));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("não é json")]
+    [InlineData("[]")]
+    [InlineData("""{"type":"cmd"}""")]
+    [InlineData("""{"type":"cmd","action":"shutdown"}""")]
+    [InlineData("""{"type":"cmd","action":1}""")]
+    [InlineData("""{"type":1,"action":"next"}""")]
+    [InlineData("""{"type":"media","action":"next"}""")]
+    public void ParseCommand_recusa_o_resto(string json) => Assert.Null(PanelProtocol.ParseCommand(json));
+}
