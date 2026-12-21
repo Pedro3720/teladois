@@ -13,7 +13,9 @@ export function formatWeekday(date) {
 
 export function formatTrackTime(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${pad2(s % 60)}`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h > 0 ? `${h}:${pad2(m)}:${pad2(s % 60)}` : `${m}:${pad2(s % 60)}`;
 }
 
 export const RECONNECT_DELAYS_MS = [1000, 2000, 5000];

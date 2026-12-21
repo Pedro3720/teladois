@@ -20,6 +20,8 @@ test('formatTrackTime em m:ss e nunca negativo', () => {
   assert.equal(formatTrackTime(0), '0:00');
   assert.equal(formatTrackTime(97_400), '1:37');
   assert.equal(formatTrackTime(-500), '0:00');
+  assert.equal(formatTrackTime(7_425_000), '2:03:45');
+  assert.equal(formatTrackTime(3_600_000), '1:00:00');
 });
 
 test('reconnectDelay segue 1 s, 2 s, 5 s e fica em 5 s', () => {
