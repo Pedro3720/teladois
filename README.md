@@ -35,7 +35,18 @@ O instalador já traz tudo o que o PC precisa:
 
 O app do iPhone não está na App Store: ele é compilado pelo GitHub Actions sem assinatura e instalado com um **Apple ID grátis** pelo **xtool** (ou pelo Sideloadly). Com o Apple ID grátis o app precisa ser reinstalado a cada 7 dias. Passo a passo em [docs/INSTALACAO.md](docs/INSTALACAO.md#no-iphone).
 
-### 3. Usar
+### 3. No Android (painel fixo, sem instalar nada da loja)
+
+Um celular Android vira um painel na mesa: relógio, data, clima, bateria e o que está tocando no PC (capa, pausar, voltar e avançar). Funciona pelo Chrome, ligado no PC pelo cabo USB.
+
+1. No celular, ative a **Depuração USB** (Configurações, Sobre o telefone, toque 7 vezes em **Número de compilação**; depois Opções do desenvolvedor, Depuração USB).
+2. No PC, instale o adb: `winget install Google.PlatformTools`.
+3. Ligue o cabo e aceite **"Permitir depuração USB?"** no celular, marcando **Sempre permitir**. O menu da bandeja do TelaDois mostra **"Android: <modelo> conectado"**.
+4. No Chrome do celular, abra **`localhost:7101`**, toque nos três pontos e em **Instalar app**. Daí em diante abra pelo ícone **TelaDois**, com o celular deitado.
+
+Sem o cabo ou com o PC desligado, o painel abre igual pelo ícone, só sem a página de música. Passo a passo e problemas comuns em [docs/INSTALACAO.md](docs/INSTALACAO.md#no-android).
+
+### 4. Usar
 
 Conecte o iPhone pelo cabo, abra o app **TelaDois** nele e use o atalho **Win+Shift+]** (ou o menu da bandeja) para ligar o modo monitor. **Win+Shift+[** apaga a tela do iPhone; um toque acende de novo.
 

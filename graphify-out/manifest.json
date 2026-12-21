@@ -306,15 +306,15 @@
     "semantic_hash": "8a6aee69772cd08603625695a51d43eb"
   },
   "windows/src/TelaDois.Tray/TelaDois.Tray.csproj": {
-    "mtime": 1793363024.9748223,
-    "seen": 1793369312.197945,
-    "ast_hash": "555c61c0019350c0d8309b3c5e7caafc",
+    "mtime": 1797820523.4632285,
+    "seen": 1797866941.447455,
+    "ast_hash": "1347cffca687f9750539b1cb6d6028ab",
     "semantic_hash": ""
   },
   "windows/src/TelaDois.Tray/TrayContext.cs": {
-    "mtime": 1793369905.5779288,
-    "seen": 1793370093.6369061,
-    "ast_hash": "83e12485e750652f6d6619a17c3fa1ca",
+    "mtime": 1797866341.2115078,
+    "seen": 1797866941.4474566,
+    "ast_hash": "67967a3ae8ed607b299b5b32b7645d74",
     "semantic_hash": ""
   },
   "windows/tests/TelaDois.Core.Tests/Fakes/FakePhone.cs": {
@@ -354,9 +354,9 @@
     "semantic_hash": "a5963e712de5c59365423af273bc70b7"
   },
   "windows/tests/TelaDois.Core.Tests/TelaDois.Core.Tests.csproj": {
-    "mtime": 1793361387.9073014,
-    "seen": 1793362778.5430276,
-    "ast_hash": "b04805da4093837dbe5f70d9879308cb",
+    "mtime": 1797820329.959516,
+    "seen": 1797866941.4475026,
+    "ast_hash": "86f53a8aade99342faadaf8791aab09e",
     "semantic_hash": ""
   },
   "windows/tests/TelaDois.Core.Tests/UsbTunnelServiceTests.cs": {
@@ -384,10 +384,10 @@
     "semantic_hash": ""
   },
   ".github/workflows/ios-build.yml": {
-    "mtime": 1793361333.730037,
-    "seen": 1793362778.5428274,
-    "ast_hash": "7083106e4c26a64c1e846be09a1a3c30",
-    "semantic_hash": "7083106e4c26a64c1e846be09a1a3c30"
+    "mtime": 1793370213.9205246,
+    "seen": 1797866941.447249,
+    "ast_hash": "fbe46a104fe7b787f741e49557ea1fe7",
+    "semantic_hash": ""
   },
   ".github/workflows/ios-test.yml": {
     "mtime": 1793361333.730037,
@@ -414,21 +414,21 @@
     "semantic_hash": "b1858307de87f9f32b82c0b6de7a1756"
   },
   "CLAUDE.md": {
-    "mtime": 1793369296.297429,
-    "seen": 1793369312.1980567,
-    "ast_hash": "5b1565b89e1b3def938d8b6acf0c0ac4",
+    "mtime": 1797866918.6724312,
+    "seen": 1797866941.4475536,
+    "ast_hash": "56f3e4647a009de2b0948c3944aa9c14",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1793369972.16756,
-    "seen": 1793370093.637015,
-    "ast_hash": "e0c71257b1a2eee6c66af0c964f63699",
+    "mtime": 1797866918.6714282,
+    "seen": 1797866941.4475548,
+    "ast_hash": "9bac9f7f8981bc7b28c0f02862672185",
     "semantic_hash": ""
   },
   "docs/INSTALACAO.md": {
-    "mtime": 1793369972.2086942,
-    "seen": 1793370093.6370165,
-    "ast_hash": "b3cdd07a2522e68871b0d3f380140d9f",
+    "mtime": 1797866918.6724312,
+    "seen": 1797866941.447556,
+    "ast_hash": "1631edd6486df46a51c2d7e4b51cb7f9",
     "semantic_hash": ""
   },
   "docs/design/tokens.md": {
@@ -600,9 +600,9 @@
     "semantic_hash": ""
   },
   "windows/src/TelaDois.Tray/TraySettings.cs": {
-    "mtime": 1793361387.9073014,
-    "seen": 1793362778.5429924,
-    "ast_hash": "018fd616c5aa97060df840fe3d764ada",
+    "mtime": 1797820523.4632285,
+    "seen": 1797866941.4474578,
+    "ast_hash": "cd09d4160de42b162863ce8436f59dc9",
     "semantic_hash": ""
   },
   "windows/tests/TelaDois.Core.Tests/TunnelStatusTextTests.cs": {
@@ -1092,9 +1092,9 @@
     "semantic_hash": ""
   },
   "installer/NOTAS-DA-VERSAO.md": {
-    "mtime": 1793369920.1979358,
-    "seen": 1793370093.6370325,
-    "ast_hash": "4cadcef323f83971ed335a9de9be24d8",
+    "mtime": 1793370213.998994,
+    "seen": 1797866941.4475696,
+    "ast_hash": "ff1e8d5fd3db97b9f7650909226ffc2e",
     "semantic_hash": ""
   },
   "installer/terceiros/AVISOS-DE-TERCEIROS.txt": {
@@ -1109,10 +1109,250 @@
     "ast_hash": "d9d0fcb344bbe39b582b05fa41072dcd",
     "semantic_hash": ""
   },
-  "prototype/package-lock.json": {
+  ".github/workflows/web-test.yml": {
+    "mtime": 1797820224.9693527,
+    "seen": 1797866941.4472566,
+    "ast_hash": "ac59ddeed6715c11a1cbdc7310e13694",
+    "semantic_hash": ""
+  },
+  "prototype/styles.css": {
     "mtime": 1793361333.7533288,
-    "seen": 1793362778.5431192,
-    "ast_hash": "1c5ec89191a9828a8f93a086b7ea5bda",
+    "seen": 1797866941.4473283,
+    "ast_hash": "085d3265a9d951ae90d14abb9ed4ed13",
+    "semantic_hash": ""
+  },
+  "web/app/js/battery.js": {
+    "mtime": 1797820105.6198795,
+    "seen": 1797866941.4473417,
+    "ast_hash": "5fc97449e76f8176b1d4584cfb430a96",
+    "semantic_hash": ""
+  },
+  "web/app/js/clock.js": {
+    "mtime": 1797820105.5717053,
+    "seen": 1797866941.447343,
+    "ast_hash": "a253ae23e4a23cdc8be1d286a77454b3",
+    "semantic_hash": ""
+  },
+  "web/app/js/dim.js": {
+    "mtime": 1797820105.6441913,
+    "seen": 1797866941.4473445,
+    "ast_hash": "2f386502eed9cae43412804606b4e195",
+    "semantic_hash": ""
+  },
+  "web/app/js/format.js": {
+    "mtime": 1797866757.8822768,
+    "seen": 1797866941.4473462,
+    "ast_hash": "2573e0554c8b43d1a232b34a631357ef",
+    "semantic_hash": ""
+  },
+  "web/app/js/main.js": {
+    "mtime": 1797820105.6703744,
+    "seen": 1797866941.4473474,
+    "ast_hash": "94e79cdeff03ea7ad11328a56349d9f4",
+    "semantic_hash": ""
+  },
+  "web/app/js/music.js": {
+    "mtime": 1797820182.1974492,
+    "seen": 1797866941.447349,
+    "ast_hash": "03ec27b453ff75257a5f3da0cf73e7f7",
+    "semantic_hash": ""
+  },
+  "web/app/js/weather.js": {
+    "mtime": 1797820105.5960567,
+    "seen": 1797866941.4473503,
+    "ast_hash": "3bde05eec4900dfa1aff6de05697906d",
+    "semantic_hash": ""
+  },
+  "web/app/styles.css": {
+    "mtime": 1797866517.971799,
+    "seen": 1797866941.4473517,
+    "ast_hash": "d2862f74c56be2de50dcacaa5f45f543",
+    "semantic_hash": ""
+  },
+  "web/app/sw.js": {
+    "mtime": 1797820224.9261136,
+    "seen": 1797866941.4473531,
+    "ast_hash": "be53573a01bb687e602f7465a5ea9b9e",
+    "semantic_hash": ""
+  },
+  "web/package.json": {
+    "mtime": 1797819956.9629104,
+    "seen": 1797866941.4473546,
+    "ast_hash": "196a09774ce8f38c145bd73da1b88de6",
+    "semantic_hash": ""
+  },
+  "web/playwright.config.js": {
+    "mtime": 1797820001.701898,
+    "seen": 1797866941.447356,
+    "ast_hash": "0a69a81a3585ed255e36d9564bfbbfd9",
+    "semantic_hash": ""
+  },
+  "web/serve.mjs": {
+    "mtime": 1797819967.7044466,
+    "seen": 1797866941.4473572,
+    "ast_hash": "aa676f0c517b4cd27049ca90325e9360",
+    "semantic_hash": ""
+  },
+  "web/tests/e2e/fake-pc.js": {
+    "mtime": 1797820134.6014025,
+    "seen": 1797866941.4473586,
+    "ast_hash": "5c3c05c812278a0742e028ef1d171a6a",
+    "semantic_hash": ""
+  },
+  "web/tests/e2e/musica.spec.js": {
+    "mtime": 1797820134.6282015,
+    "seen": 1797866941.44736,
+    "ast_hash": "a71c316f9432cada978de6d8f9039717",
+    "semantic_hash": ""
+  },
+  "web/tests/e2e/offline.spec.js": {
+    "mtime": 1797820197.6265478,
+    "seen": 1797866941.4473612,
+    "ast_hash": "ac527bd996ebad34db4c9564bb7297e6",
+    "semantic_hash": ""
+  },
+  "web/tests/e2e/painel.spec.js": {
+    "mtime": 1797866511.5340798,
+    "seen": 1797866941.4473627,
+    "ast_hash": "fa71d70611388f4ed3985635add16cad",
+    "semantic_hash": ""
+  },
+  "web/tests/unit/format.test.js": {
+    "mtime": 1797866757.5951605,
+    "seen": 1797866941.447364,
+    "ast_hash": "93886cd48ddf771dec4e92367468d38b",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Android/AdbBridge.cs": {
+    "mtime": 1797820485.9873655,
+    "seen": 1797866941.4473689,
+    "ast_hash": "aa33c841569e0e1d563f3fb88c85306e",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Android/AdbLocator.cs": {
+    "mtime": 1797820485.8962152,
+    "seen": 1797866941.4473705,
+    "ast_hash": "a833897dda7d73c5fa1cb039b0c9662c",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Android/AdbRunner.cs": {
+    "mtime": 1797820485.9441373,
+    "seen": 1797866941.447372,
+    "ast_hash": "ed46c1330bc5abf0bad61f1b465d859f",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Android/AdbServerClient.cs": {
+    "mtime": 1797820485.9199185,
+    "seen": 1797866941.4473734,
+    "ast_hash": "6a00c8aefeb71b42613a07f1103ccc29",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Android/AndroidStatus.cs": {
+    "mtime": 1797820485.966911,
+    "seen": 1797866941.4473748,
+    "ast_hash": "6c8efd89d7c1694a1920c7d309b531ee",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Media/MediaHub.cs": {
+    "mtime": 1797820288.4048233,
+    "seen": 1797866941.447406,
+    "ast_hash": "867b42dc956a7b3f0163657d4fec1589",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Media/MediaState.cs": {
+    "mtime": 1797820288.3819067,
+    "seen": 1797866941.4474077,
+    "ast_hash": "ad18ed4e4f88658f017fac8c99b1f48a",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Panel/PanelProtocol.cs": {
+    "mtime": 1797820288.4279943,
+    "seen": 1797866941.4474092,
+    "ast_hash": "4826b38d7182b2f95abf7115d690d6a7",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Panel/PanelServer.cs": {
+    "mtime": 1797866847.6046019,
+    "seen": 1797866941.4474106,
+    "ast_hash": "9e5cdac9af0a19585ba94ab94dff7a5b",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Tray/WindowsMediaSource.cs": {
+    "mtime": 1797866341.0124946,
+    "seen": 1797866941.4474597,
+    "ast_hash": "82424ce459a4b1597c9dd7643d34b933",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Android/AdbBridgeTests.cs": {
+    "mtime": 1797820449.6732702,
+    "seen": 1797866941.4474611,
+    "ast_hash": "ad54724952e3dafeba7a545361241575",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Android/AdbLocatorTests.cs": {
+    "mtime": 1797820449.6238632,
+    "seen": 1797866941.4474626,
+    "ast_hash": "69ce6a6cdef26ee40b26bdc312aa2a9e",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Android/AdbServerClientTests.cs": {
+    "mtime": 1797820449.6498256,
+    "seen": 1797866941.447464,
+    "ast_hash": "37b58a545380b427ea55aa60291e8d35",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Fakes/FakeAdbRunner.cs": {
+    "mtime": 1797820449.575539,
+    "seen": 1797866941.4474797,
+    "ast_hash": "e11f32d9e7a2d37367554e863f92a07b",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Fakes/FakeAdbServer.cs": {
+    "mtime": 1797820449.6003525,
+    "seen": 1797866941.4474812,
+    "ast_hash": "c58f4d67b32addcebd6856462eccd115",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Fakes/FakeMediaSource.cs": {
+    "mtime": 1797820258.0452752,
+    "seen": 1797866941.4474852,
+    "ast_hash": "c6824503e283f022a55836eb8d3efcf6",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Media/MediaHubTests.cs": {
+    "mtime": 1797820258.0959468,
+    "seen": 1797866941.4474974,
+    "ast_hash": "5367f5c5ae8eef9c870c5a8f80a11569",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Panel/PanelProtocolTests.cs": {
+    "mtime": 1797820258.070232,
+    "seen": 1797866941.4474986,
+    "ast_hash": "9058896db7be1f9f01b0f2c08daa4902",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Panel/PanelServerTests.cs": {
+    "mtime": 1797866819.3486493,
+    "seen": 1797866941.4474998,
+    "ast_hash": "55526ed47a09100be50d44cb75655b1a",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-12-20-etapa-7a-android-painel-design.md": {
+    "mtime": 1797866918.6704147,
+    "seen": 1797866941.4475684,
+    "ast_hash": "178559d7ef1bfcf7198594e059d4ddb2",
+    "semantic_hash": ""
+  },
+  "web/app/fonts/OFL.txt": {
+    "mtime": 1797819983.3638525,
+    "seen": 1797866941.4475765,
+    "ast_hash": "e70b72cabe31d270ed94af5ae00cb676",
+    "semantic_hash": ""
+  },
+  "web/app/index.html": {
+    "mtime": 1797820089.121339,
+    "seen": 1797866941.4475777,
+    "ast_hash": "9eb223bfa60b5789996f1adf9116548e",
     "semantic_hash": ""
   }
 }

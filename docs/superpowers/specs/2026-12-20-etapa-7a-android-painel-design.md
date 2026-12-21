@@ -27,24 +27,24 @@ Celular (Chrome, app instalado)            PC (TelaDois.exe na bandeja)
                                            └──────────────────────────────────────┘
 ```
 
-### 2.1 Celular: pasta `web/` (nova)
+### 2.1 Celular: pasta `web/app/` (nova; testes e ferramentas ficam em `web/`)
 
 Deriva do `prototype/` aprovado (mesmos tokens de `docs/design/tokens.md`). O `prototype/` não muda: continua publicado no GitHub Pages e testado no WebKit.
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `web/index.html` | Estrutura das páginas Relógio e Música, camada preta, aviso de girar |
-| `web/styles.css` | Visual do protótipo, sem os itens de demonstração (sem caixa de instruções) |
-| `web/manifest.webmanifest` | Nome TelaDois, `display: fullscreen`, `orientation: landscape`, fundo preto, ícones 192 e 512 |
-| `web/sw.js` | Service worker: guarda os arquivos do painel (cache com versão) e responde do cache quando o PC não está acessível; `/ws` e `/media/*` nunca passam pelo cache |
-| `web/fonts/` | Sofia Sans Extra Condensed 800 em woff2 (licença OFL, arquivo `OFL.txt` junto), para funcionar offline |
-| `web/js/main.js` | Liga os módulos |
-| `web/js/clock.js` | Relógio e data (pt-BR) |
-| `web/js/weather.js` | Temperatura pela Open-Meteo a cada 30 min; sem localização ou sem rede, a temperatura fica escondida |
-| `web/js/battery.js` | `navigator.getBattery()`: nível e se está carregando; sem a API, o anel fica escondido |
-| `web/js/dim.js` | Tela preta após 60 s sem toque (fade 1,2 s); o toque com a tela preta só acorda e não aciona botões; Wake Lock da tela, renovado ao voltar a ficar visível |
-| `web/js/music.js` | Cliente do WebSocket: estado da música, interpolação da posição entre mensagens, botões, reconexão |
-| `web/js/format.js` | Funções puras (hora, tempo da música, reconexão) testáveis em Node |
+| `web/app/index.html` | Estrutura das páginas Relógio e Música, camada preta, aviso de girar |
+| `web/app/styles.css` | Visual do protótipo, sem os itens de demonstração (sem caixa de instruções) |
+| `web/app/manifest.webmanifest` | Nome TelaDois, `display: fullscreen`, `orientation: landscape`, fundo preto, ícones 192 e 512 |
+| `web/app/sw.js` | Service worker: guarda os arquivos do painel (cache com versão) e responde do cache quando o PC não está acessível; `/ws` e `/media/*` nunca passam pelo cache |
+| `web/app/fonts/` | Sofia Sans Extra Condensed 800 em woff2 (licença OFL, arquivo `OFL.txt` junto), para funcionar offline |
+| `web/app/js/main.js` | Liga os módulos |
+| `web/app/js/clock.js` | Relógio e data (pt-BR) |
+| `web/app/js/weather.js` | Temperatura pela Open-Meteo a cada 30 min; sem localização ou sem rede, a temperatura fica escondida |
+| `web/app/js/battery.js` | `navigator.getBattery()`: nível e se está carregando; sem a API, o anel fica escondido |
+| `web/app/js/dim.js` | Tela preta após 60 s sem toque (fade 1,2 s); o toque com a tela preta só acorda e não aciona botões; Wake Lock da tela, renovado ao voltar a ficar visível |
+| `web/app/js/music.js` | Cliente do WebSocket: estado da música, interpolação da posição entre mensagens, botões, reconexão |
+| `web/app/js/format.js` | Funções puras (hora, tempo da música, reconexão) testáveis em Node |
 
 Parâmetros de URL para testes (como no protótipo): `?dim=<s>`, `?temp=<°C>`, `?ws=<url>` (endereço do WebSocket; padrão `ws://localhost:7101/ws`).
 
@@ -55,7 +55,7 @@ Parâmetros de URL para testes (como no protótipo): `?dim=<s>`, `?temp=<°C>`, 
 | `Android/AdbServerClient` | Fala com o servidor do ADB em `127.0.0.1:5037` pelo protocolo de texto (`host:track-devices`): devolve a lista de aparelhos e seus estados a cada mudança |
 | `Android/AdbBridge` | Para cada aparelho em estado `device`, roda `adb -s <serial> reverse tcp:7101 tcp:7101` (via `IProcessRunner`, já usado no projeto); guarda o estado por aparelho (`autorizado e ligado`, `não autorizado`, `sem adb`) para a bandeja; se o servidor do ADB não responder, roda `adb start-server` e tenta de novo após 2 s, 5 s e depois a cada 10 s |
 | `Android/AdbLocator` | Acha o `adb.exe`: configuração `adbPath` em `settings.json`, depois o `PATH`, depois `%LOCALAPPDATA%\Android\Sdk\platform-tools` |
-| `Panel/PanelServer` | `HttpListener` em `http://localhost:7101/` (sem administrador). Serve os arquivos de `web/` (tipos MIME fixos, sem listar pastas, sem `..`), `/media/capa` (bytes da capa atual) e o WebSocket `/ws`. Cabeçalho `Cache-Control: no-cache` nos arquivos para o service worker sempre conferir a versão nova |
+| `Panel/PanelServer` | `HttpListener` em `http://localhost:7101/` (sem administrador). Serve os arquivos de `web/app/` (tipos MIME fixos, sem listar pastas, sem `..`), `/media/capa` (bytes da capa atual) e o WebSocket `/ws`. Cabeçalho `Cache-Control: no-cache` nos arquivos para o service worker sempre conferir a versão nova |
 | `Panel/PanelProtocol` | Serializa e lê as mensagens JSON (seção 3) |
 | `Media/IMediaSource` | Interface: estado atual da mídia, evento de mudança, `SendAsync(MediaCommand)` |
 | `Media/MediaHub` | Recebe o estado do `IMediaSource`, guarda o último, transmite a todos os WebSockets conectados e encaminha os comandos |
@@ -65,7 +65,7 @@ Parâmetros de URL para testes (como no protótipo): `?dim=<s>`, `?temp=<°C>`, 
 - `Media/WindowsMediaSource`: implementa `IMediaSource` com `GlobalSystemMediaTransportControlsSessionManager` (sessão atual, título, artista, capa, tocando ou pausado, posição e duração; comandos tocar ou pausar, próxima, anterior). O Tray passa para `net10.0-windows10.0.19041.0` (o instalador já exige Windows 10 2004).
 - Liga `AdbBridge`, `PanelServer` e `MediaHub` na inicialização, junto do túnel do iPhone (que não muda).
 - Menu da bandeja ganha a linha **"Android: <estado>"** (por exemplo "Galaxy A54 conectado", "aceite a depuração USB no celular", "adb não encontrado").
-- A pasta `web/` vai junto no `dotnet publish` (copiada para `web\` ao lado do `TelaDois.exe`).
+- A pasta `web/app/` vai junto no `dotnet publish` (copiada para `web\` ao lado do `TelaDois.exe`).
 
 ## 3. Protocolo do WebSocket `/ws`
 
@@ -92,7 +92,7 @@ Celular para PC:
 
 | Situação | Comportamento |
 |---|---|
-| PC desligado, TelaDois fechado ou cabo fora | O painel abre do cache do service worker; a página de música e o mini player somem; um ponto discreto "PC desconectado" aparece só na página de música (que fica inacessível) e nada no relógio |
+| PC desligado, TelaDois fechado ou cabo fora | O painel abre do cache do service worker com o relógio, a data, o clima e a bateria; a página de música, os pontos de página e o mini player somem |
 | WebSocket caiu | Reconecta após 1 s, 2 s, 5 s e depois a cada 5 s; ao voltar, o PC manda o estado atual |
 | Celular não autorizado ou sem `adb` | O painel em cache funciona; a bandeja mostra o motivo |
 | Porta 7101 ocupada no PC | Registra no log e mostra na bandeja "painel do Android indisponível: porta 7101 em uso" |
@@ -110,7 +110,7 @@ Segurança: o servidor escuta só no loopback do PC e o celular só alcança pel
 
 ## 6. Testes
 
-- **Node (`node --test`)**: funções puras de `web/js/format.js` (hora, `m:ss`, sequência de reconexão, interpolação da posição).
+- **Node (`node --test`)**: funções puras de `web/app/js/format.js` (hora, `m:ss`, sequência de reconexão, interpolação da posição).
 - **Playwright (Chromium, emulação de Android em paisagem)**, em `web/tests/`: relógio, temperatura fixa, bateria simulada, escurecer e acordar sem acionar botões, música com um servidor WebSocket falso (aparece, botões mandam `cmd`, some ao cair a conexão, volta ao reconectar), funcionamento offline pelo service worker.
 - **xUnit**: `AdbServerClient` contra um servidor ADB falso (listas, mudanças, conexão recusada), `AdbBridge` com `IProcessRunner` falso (reverse por aparelho, não autorizado, reinício do servidor), `PanelServer` de verdade numa porta livre (arquivos, `..` recusado, `/media/capa`, WebSocket com `hello` e estado atual, comando encaminhado ao `IMediaSource` falso), `PanelProtocol` (JSON de ida e volta, entradas inválidas).
 - **Workflows**: `windows-test.yml` passa a rodar os testes novos; um job novo `web-test` roda Node e Playwright.

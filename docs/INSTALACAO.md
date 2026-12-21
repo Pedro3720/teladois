@@ -17,6 +17,24 @@ Registros: `C:\Program Files\TelaDois\logs\` (instalação) e `%LOCALAPPDATA%\Te
 
 **PC com Controle de Aplicativos** (ex.: do trabalho): o Windows pode bloquear o instalador sem assinatura ou o script do monitor virtual. Sem o monitor virtual, o TelaDois mostra no iPhone uma cópia de um monitor.
 
+## No Android
+
+O painel do Android é um app web: o TelaDois do PC serve a página em `localhost:7101`, e o cabo USB (com `adb reverse`) leva essa porta até o celular. Não precisa da Play Store nem de APK.
+
+1. **Depuração USB no celular:** Configurações, Sobre o telefone, Informações do software, toque 7 vezes em **Número de compilação**. Volte, abra **Opções do desenvolvedor** e ligue **Depuração USB**.
+2. **adb no PC:** `winget install Google.PlatformTools`. O TelaDois procura o `adb.exe` no PATH e em `%LOCALAPPDATA%\Android\Sdk\platform-tools`; para usar outro, ponha o caminho em `AdbPath` no `%LOCALAPPDATA%\TelaDois\settings.json`.
+3. **Cabo:** ligue o celular e aceite **"Permitir depuração USB?"** com **Sempre permitir**. A bandeja mostra o estado:
+   - `Android: <modelo> conectado`: pronto;
+   - `Android: aceite a depuração USB no celular`: falta aceitar o aviso (se ele não aparecer, tire e recoloque o cabo);
+   - `Android: nenhum celular no cabo`: o Windows não vê o celular (cabo só de carga, ou depuração desligada);
+   - `Android: adb não encontrado`: falta o passo 2.
+4. **Instalar o painel:** no Chrome do celular abra `localhost:7101`, toque nos três pontos e em **Instalar app** (ou **Adicionar à tela inicial**, Instalar). Abra pelo ícone **TelaDois** e deite o celular. Permita a localização se quiser a temperatura.
+5. **Uso:** deslize para o lado para a página de música. Depois de 60 s sem toque a tela fica preta; um toque acende.
+
+Dicas:
+- Se o scrcpy também estiver instalado, deixe os dois usando o mesmo adb (variável de usuário `ADB` apontando para o `adb.exe` do platform-tools), senão um derruba o servidor do outro.
+- Depois de atualizar o TelaDois, abra o painel uma vez com o cabo ligado para ele guardar a versão nova.
+
 ## No iPhone
 
 Desde 2026-10-18 o jeito principal é o **xtool**, que roda no Ubuntu do WSL e usa o serviço da Apple do Windows. O **Sideloadly** (mais abaixo) fica como alternativa: naquele dia o login dele na Apple falhou com um erro 404.

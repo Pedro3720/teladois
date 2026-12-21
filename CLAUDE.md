@@ -19,6 +19,7 @@ App de iPhone que (1) vira **segunda tela do PC Windows via cabo USB** e (2) tem
 | Protótipo | HTML/CSS/JS puro em `prototype/` + testes **Playwright (WebKit)**, publicado no GitHub Pages |
 | PC (Etapas 4–5) | C# / .NET 10 (app de bandeja `TelaDois.exe`, WinForms) + xUnit; Etapa 5: FFmpeg + Virtual Display Driver; túnel pelo usbmuxd |
 | Clima | Open-Meteo (grátis, sem chave) |
+| Android (Etapa 7a) | App web (PWA) em `web/app/`: módulos ES, service worker, Wake Lock, Battery API; servido pelo `TelaDois.exe` em `localhost:7101` e levado ao celular por `adb reverse`; testes Node (`node --test`) + Playwright (Chromium) |
 
 ### Estrutura de pastas
 - `ios/TelaDois/` — telas e serviços do app (SwiftUI)
@@ -42,6 +43,8 @@ App de iPhone que (1) vira **segunda tela do PC Windows via cabo USB** e (2) tem
 - `tools/` — scripts de instalação: `wsl/instalar-xtool.sh`; `vdd/instalar-vdd.ps1` + `vdd/vdd_settings.xml` (Virtual Display Driver, tarefas `\TelaDois\` que ligam/desligam o dispositivo; rodar como administrador uma vez por PC e de novo quando o script mudar)
 - `windows/tools/TelaDois.LatencyBench/` — bancada de atraso da Etapa 5d (console, fora do app; testes em `windows/tests/TelaDois.LatencyBench.Tests/`); resultados em `docs/medicoes/`
 - `windows/src/TelaDois.Core/Display/` — monitor virtual (`VirtualDisplay`, `Win32DisplayApi`, `DriverPipe`, `ScheduledTaskSwitch`), `MonitorMode` (liga/desliga), `KeyboardLayout`
+- `web/app/` — painel do Android (Etapa 7a): `index.html`, `styles.css`, `sw.js`, `manifest.webmanifest`, `js/` (`clock`, `weather`, `battery`, `dim`, `music`, `format`, `main`), fonte e ícones; `web/tests/` (unit + e2e com PC de mentira `fake-pc.js`), `web/serve.mjs`
+- `windows/src/TelaDois.Core/Media/` (`MediaState`, `MediaHub`), `Panel/` (`PanelProtocol`, `PanelServer` em `localhost:7101`) e `Android/` (`AdbLocator`, `AdbServerClient`, `AdbRunner`, `AdbBridge`, `AndroidStatus`); `TelaDois.Tray/WindowsMediaSource.cs` lê a mídia do Windows (GSMTC)
 - `docs/` — especificação, planos, design, `INSTALACAO.md`
 - `builds/` — (ignorado pelo git) `.ipa` entregue ao usuário
 
@@ -55,6 +58,7 @@ App de iPhone que (1) vira **segunda tela do PC Windows via cabo USB** e (2) tem
 - **Instalar no iPhone:** `wsl -d Ubuntu --exec bash -lc 'xtool install --usb /mnt/d/Downloads/Teladois/builds/<pasta>/TelaDois.ipa'` (o `bash -lc` carrega o `USBMUXD_SOCKET_ADDRESS`; sem ele o xtool fica em "Waiting for device"). Se der `appExtractionFailed`, copie o `.ipa` para a pasta do Ubuntu e instale de lá: `wsl -d Ubuntu --exec bash -lc 'cp "/mnt/<…>/TelaDois.ipa" ~/TelaDois.ipa'` e `wsl -d Ubuntu --cd ~ --exec bash -lc 'xtool install --usb ~/TelaDois.ipa'`. Guia: `docs/INSTALACAO.md`.
   - **Trocar de PC revoga o certificado:** o certificado de desenvolvimento do Apple ID fica no PC que o criou. Ao instalar pelo outro PC o xtool pergunta `The following certificates must be revoked … Continue? (yes/no)`: só o usuário responde (`yes` = o app instalado pelo outro PC deixa de abrir até reinstalar). Por isso rode a instalação numa aba do Terminal, não em segundo plano.
 - **Segunda Tela (Etapa 5a):** precisa do FFmpeg no PATH (`winget install Gyan.FFmpeg`). Com o app aberto no iPhone e o cabo plugado, o `TelaDois.exe` transmite o monitor escolhido no menu da bandeja (padrão: o primeiro não principal). O registro mostra `compressão escolhida: <perfil>` e `transmitindo \\.\DISPLAYn (LxA) com <perfil>`.
+- **Painel do Android (7a):** `cd web && npm ci && npx playwright install chromium` (uma vez); `node --test tests/unit/` e `npx playwright test`; ver no PC: `node serve.mjs 5181`. No celular: TelaDois aberto + cabo, `adb reverse --list` mostra `tcp:7101`, Chrome em `localhost:7101`. Prints: `adb exec-out screencap -p > builds/a54.png`.
 - **Usar o app do PC de verdade:** abrir pelo atalho `TelaDois` da Área de Trabalho ou pelo Explorer (`Start-Process explorer.exe -ArgumentList '"<caminho>\TelaDois.exe"'`), nunca com `Start-Process` direto pelo Claude (fecharia junto com ele).
 - **Bancada de atraso (5d):** só com o PC parado e o TelaDois fechado (abre janelas e liga o monitor virtual): `dotnet run --project windows/tools/TelaDois.LatencyBench -c Release -- [--variants base,…] [--scenarios parado,rolagem,video] [--monitor \.\DISPLAYn] [--monitor-size 1460x674] --out builds/bancada-<nome>`. Relatório em `builds/bancada-*/relatorio.txt` + `resultados.csv` + `*-rolagem.png`.
 - **Testar o túnel sem o app do PC:** `windows/tools/probe-usbmux.ps1 -DeviceId <n> -Ports 62078,7100` — pede ao usbmuxd um `Connect` por porta; código 0 = aceito, 2 = DeviceID errado (ele muda a cada vez que o cabo é reconectado; o script lista o atual), 3 = ninguém escuta nessa porta. A 62078 é do próprio iOS e sempre aceita: serve de controle.
@@ -127,6 +131,9 @@ O projeto tem um grafo de conhecimento em `graphify-out/` (código pela AST + sp
 | Etapa 5d: medir com a **bancada** `TelaDois.LatencyBench` (marcador codificado + linha real do FFmpeg) | Decisão do usuário em 2026-10-21: números repetíveis no PC antes de mexer; a foto do cronômetro só confirma no fim |
 | Intel: `qsv-hwmap` com **`-preset veryfast`** | Bancada 2026-10-21: p95 da rolagem 250 → 65 ms com a mesma nitidez; `low_power`, CBR, intra-refresh, GOP 4 s e `dup_frames=0` pioraram |
 | Monitor do iPhone em **escala 100%** com resolução **÷ 1,75** (2556×1179 → 1460×674) | Decisão do usuário em 2026-10-21: o GraphOn GO-Global (32 bits, sem DPI por monitor) ficava preso no monitor 1 com escalas misturadas; o texto fica do tamanho de antes e cada imagem tem ~1/3 dos pixels (rolagem 34 → 25 ms) |
+| Etapa 7a: Android como **app web no Chrome**, servido pelo PC em `localhost:7101` pelo cabo (`adb reverse`) e guardado pelo service worker | Decisão do usuário em 2026-12-20: sem APK nem loja; nada exposto no Wi-Fi; abre offline (sem a música) |
+| Ponte com o ADB fala direto com o servidor do adb (`host:track-devices-l` na 5037) e roda o `adb.exe` sem redirecionar saídas | `adb start-server` deixa o servidor com as saídas herdadas: esperar por elas travaria, e matar a árvore derrubaria o servidor |
+| WebSocket do painel só aceita a origem `http://localhost:7101` | Revisão de 2026-12-21: sem isso qualquer site aberto no navegador do PC poderia pausar ou pular a mídia |
 | Moldura `TD <tamanho>` antes de cada pacote no stdout do FFmpeg (`-stats_mux_pre`), sem contêiner | 2026-10-21: o `AccessUnitReader` esperava o AUD da imagem seguinte (+16,7 ms). FLV/NUT/MKV forçam o global header e mudariam o fluxo; a ordem linha → pacote foi conferida no código do FFmpeg 9.0 |
 
 ## Estado atual (atualizado em 2026-10-21, PC do trabalho)
@@ -175,6 +182,11 @@ O projeto tem um grafo de conhecimento em `graphify-out/` (código pela AST + sp
 - **Testado neste PC (AMD, sem driver nem iTunes antes):** instalar, instalar por cima (atualização), desinstalar sem sobrar nada (pasta, tarefas, dispositivo, pacote `MttVDD.inf`, `C:\VirtualDisplayDriver`, atalho, entrada em Aplicativos). Não testado ainda com o iPhone no cabo.
 - **Achado no teste real:** `winget install Apple.iTunes --silent` instala só o `iTunes64.msi` e **não** o Apple Mobile Device Support. Por isso `verificar-apple.ps1` faz `winget download`, extrai o `AppleMobileDeviceSupport64.msi` do CAB dentro do `iTunes64Setup.exe` (assinatura "Apple Inc." conferida) e instala só ele com `msiexec /qn` — deixou o serviço "Apple Mobile Device Service" rodando.
 - O Windows mostra "Deseja instalar este software de dispositivo?" (SignPath Foundation) na instalação do driver: é esperado.
+
+**Etapa 7a — Painel do Android (2026-12-21, PC `D:\Projetos\TelaDois`)**, branch **`etapa-7a-android-painel`** (criado do `etapa-6a-instalador`). Spec `docs/superpowers/specs/2026-12-20-etapa-7a-android-painel-design.md`, plano `docs/superpowers/plans/2026-12-20-etapa-7a-android-painel.md`.
+- Pronto e testado no **Galaxy A54** (Android 17, Chrome 159): painel instalado como app pelo Chrome, relógio/data/bateria, página de música com a mídia do Windows (capa, cor de fundo, pausar pelo celular conferido no GSMTC), abre offline do cache sem a música. A bandeja mostra o estado do Android e refaz o `reverse` sozinha quando o cabo volta.
+- Achados no aparelho (corrigidos): raio de "carregando" herdava o tamanho do anel; vídeos longos mostravam `123:45` em vez de `2:03:45`.
+- Falta: o 2º celular Android (ainda não apareceu no adb); temperatura depende de permitir a localização no app.
 
 **Melhorias planejadas (2026-10-22):** relógio igual ao StandBy original, ~~kit de instalação~~ (feito na Etapa 6a) e versão Android, com estimativas e perguntas em aberto em `melhorias/melhorias-planejadas.pdf` (fonte: `melhorias/melhorias-planejadas.html`). Ordem recomendada do que falta: relógio → fim da 5d → Android.
 
