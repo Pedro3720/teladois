@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "serve": "node serve.mjs 5180",
-    "test:unit": "node --test tests/unit/",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
     "test:e2e": "playwright test"
   },
   "devDependencies": {

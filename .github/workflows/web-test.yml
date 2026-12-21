@@ -28,7 +28,7 @@ jobs:
       - name: Instalar dependências
         run: npm ci
       - name: Testes Node
-        run: node --test tests/unit/
+        run: node --test "tests/unit/*.test.js"
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
       - name: Testes Playwright (Galaxy A54 em paisagem)
