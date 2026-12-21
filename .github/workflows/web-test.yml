@@ -1,0 +1,35 @@
+name: web-test
+on:
+  push:
+    paths: ["web/**", ".github/workflows/web-test.yml"]
+  pull_request:
+    paths: ["web/**", ".github/workflows/web-test.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Instalar dependências
+        run: npm ci
+      - name: Testes Node
+        run: node --test tests/unit/
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Testes Playwright (Galaxy A54 em paisagem)
+        run: npx playwright test
