@@ -7,7 +7,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>TelaDois</AssemblyName>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -19,6 +20,11 @@
 
   <ItemGroup>
     <EmbeddedResource Include="TelaDois.ico" LogicalName="TelaDois.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Painel do Android: o app web vai junto, em web\ ao lado do TelaDois.exe. -->
+    <Content Include="..\..\..\web\app\**\*" LinkBase="web" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

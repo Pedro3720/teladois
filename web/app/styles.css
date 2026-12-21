@@ -253,7 +253,8 @@ button:focus-visible { outline: 2px solid var(--clock); outline-offset: 4px; bor
 
 /* ---------- Android: estados vindos do PC ---------- */
 .battery[hidden], .progress[hidden], .music-empty[hidden] { display: none; }
-.battery-bolt {
+/* Mais específico que ".battery svg" (anel), para o raio não herdar tamanho nem rotação. */
+.battery .battery-bolt {
   position: absolute; left: 50%; top: -1.6dvh;
   width: 4dvh; height: auto;
   transform: translateX(-50%);

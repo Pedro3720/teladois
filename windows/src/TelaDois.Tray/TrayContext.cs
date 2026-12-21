@@ -1,6 +1,10 @@
+using System.Net;
 using TelaDois.Core;
+using TelaDois.Core.Android;
 using TelaDois.Core.Display;
 using TelaDois.Core.Link;
+using TelaDois.Core.Media;
+using TelaDois.Core.Panel;
 using TelaDois.Core.Usbmux;
 using TelaDois.Core.Video;
 
@@ -27,6 +31,10 @@ internal sealed class TrayContext : ApplicationContext
     private readonly Hotkey _hotkey;
     private readonly Hotkey _darkHotkey;
     private readonly Task _running;
+    private readonly ToolStripMenuItem _androidItem;
+    private readonly Task _android;
+    private PanelServer? _panel;
+    private WindowsMediaSource? _media;
     private volatile bool _closing;
     private TunnelState? _lastState;
     private int _ffmpegWarned;
@@ -40,6 +48,9 @@ internal sealed class TrayContext : ApplicationContext
         _virtualDisplay = new VirtualDisplay(Win32DisplayApi.ForVirtualMonitor(), new DriverPipe(),
             new ScheduledTaskSwitch(new SystemProcessRunner(), _log.Write), _log.Write);
         var menu = new ContextMenuStrip();
+        _androidItem = new ToolStripMenuItem("Android: iniciando") { Enabled = false };
+        menu.Items.Add(_androidItem);
+        menu.Items.Add(new ToolStripSeparator());
         _monitorItem = new ToolStripMenuItem("Modo monitor (Win+Shift+])") { Enabled = false };
         _monitorItem.Click += (_, _) => ToggleMonitor();
         menu.Items.Add(_monitorItem);
@@ -141,6 +152,46 @@ internal sealed class TrayContext : ApplicationContext
             await PowerOffOnOpenAsync();
             await service.RunAsync(_cts.Token);
         });
+        _android = Task.Run(() => RunAndroidAsync(_cts.Token));
+    }
+
+    /// <summary>
+    /// Painel do Android: mídia do Windows, servidor em localhost:7101 e ponte com o ADB. Roda numa tarefa de fundo;
+    /// nunca lança (o motivo de cada falha vai ao registro e ao menu).
+    /// </summary>
+    private async Task RunAndroidAsync(CancellationToken ct)
+    {
+        try
+        {
+            _media = await WindowsMediaSource.CreateAsync(_log.Write);
+            var hub = new MediaHub(_media, _log.Write);
+            _panel = new PanelServer(PanelServer.DefaultPort, Path.Combine(AppContext.BaseDirectory, "web"), hub, _log.Write);
+            try
+            {
+                _panel.Start();
+                _log.Write($"painel do Android em http://localhost:{PanelServer.DefaultPort}/");
+            }
+            catch (HttpListenerException e)
+            {
+                _log.Write($"painel do Android indisponível: porta {PanelServer.DefaultPort} em uso ({e.Message})");
+                PostToUi(() => _androidItem.Text = $"Android: porta {PanelServer.DefaultPort} em uso");
+                return;
+            }
+            var adb = AdbLocator.Find(_settings.AdbPath);
+            _log.Write(adb is null ? "adb: não encontrado" : $"adb: {adb}");
+            var bridge = new AdbBridge(adb is null ? null : new SystemAdbRunner(adb), new AdbServerClient(AdbServerClient.DefaultEndpoint), PanelServer.DefaultPort, _log.Write);
+            bridge.StatusChanged += status => PostToUi(() => _androidItem.Text = status.Text);
+            PostToUi(() => _androidItem.Text = bridge.Status.Text);
+            await bridge.RunAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            _log.Write($"painel do Android parou: {e.Message}");
+            PostToUi(() => _androidItem.Text = "Android: parado (veja o registro)");
+        }
     }
 
     /// <summary>
@@ -358,6 +409,22 @@ internal sealed class TrayContext : ApplicationContext
         catch (AggregateException)
         {
         }
+        try
+        {
+            _android.Wait(TimeSpan.FromSeconds(2));
+        }
+        catch (AggregateException)
+        {
+        }
+        try
+        {
+            _panel?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
+        }
+        catch (AggregateException e)
+        {
+            _log.Write($"ao sair: painel do Android não fechou: {e.GetBaseException().Message}");
+        }
+        _media?.Dispose();
         DetachLeftover("ao sair");
         PowerOffOnExit();
         _hotkey.Dispose();

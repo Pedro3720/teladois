@@ -7,6 +7,9 @@ internal sealed class TraySettings
 {
     public string? Monitor { get; set; }
 
+    /// <summary>Caminho do adb.exe; vazio = procurar no PATH e no SDK do Android.</summary>
+    public string? AdbPath { get; set; }
+
     private static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TelaDois", "settings.json");
 
     public static TraySettings Load()

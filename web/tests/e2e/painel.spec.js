@@ -55,6 +55,9 @@ test('bateria mostra o nível real e o raio quando carrega', async ({ page }) =>
   await expect(page.getByTestId('battery-bolt')).toBeHidden();
   await page.evaluate(() => { window.__battery.charging = true; window.__battery.dispatchEvent(new Event('chargingchange')); });
   await expect(page.getByTestId('battery-bolt')).toBeVisible();
+  const ring = await page.getByTestId('battery').boundingBox();
+  const bolt = await page.getByTestId('battery-bolt').boundingBox();
+  expect(bolt.width).toBeLessThan(ring.width / 3);
   await page.evaluate(() => { window.__battery.level = 0.6; window.__battery.dispatchEvent(new Event('levelchange')); });
   await expect(page.getByTestId('battery-pct')).toHaveText('60');
 });
