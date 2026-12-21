@@ -34,6 +34,7 @@ public sealed class PanelServer : IAsyncDisposable
     private readonly MediaHub _media;
     private readonly Action<string> _log;
     private readonly TimeProvider _time;
+    private readonly string[] _allowedOrigins;
     private readonly CancellationTokenSource _cts = new();
     private readonly List<Task> _connections = [];
     private Task? _accepting;
@@ -45,6 +46,7 @@ public sealed class PanelServer : IAsyncDisposable
         _log = log;
         _time = time ?? TimeProvider.System;
         _listener.Prefixes.Add($"http://localhost:{port}/");
+        _allowedOrigins = [$"http://localhost:{port}", $"http://127.0.0.1:{port}"];
     }
 
     /// <summary>Lança <see cref="HttpListenerException"/> se a porta estiver em uso.</summary>
@@ -84,7 +86,14 @@ public sealed class PanelServer : IAsyncDisposable
             var path = context.Request.Url?.AbsolutePath ?? "/";
             if (path == "/ws")
             {
-                if (context.Request.IsWebSocketRequest)
+                var origin = context.Request.Headers["Origin"];
+                if (origin is not null && !_allowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase))
+                {
+                    // Uma página aberta no navegador do PC não pode comandar a mídia: só o próprio painel.
+                    _log($"painel: conexão recusada da origem {origin}");
+                    Reply(context, 403);
+                }
+                else if (context.Request.IsWebSocketRequest)
                 {
                     await ServeSocketAsync(context);
                 }

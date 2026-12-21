@@ -184,6 +184,23 @@ public sealed class PanelServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WebSocket_recusa_sites_de_outra_origem()
+    {
+        using var socket = new ClientWebSocket();
+        socket.Options.SetRequestHeader("Origin", "https://site-qualquer.com");
+        await Assert.ThrowsAnyAsync<WebSocketException>(() => socket.ConnectAsync(new Uri($"ws://localhost:{_port}/ws"), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WebSocket_aceita_a_origem_do_proprio_painel()
+    {
+        using var socket = new ClientWebSocket();
+        socket.Options.SetRequestHeader("Origin", $"http://localhost:{_port}");
+        await socket.ConnectAsync(new Uri($"ws://localhost:{_port}/ws"), CancellationToken.None);
+        Assert.Equal("hello", (await ReceiveAsync(socket)).GetProperty("type").GetString());
+    }
+
+    [Fact]
     public async Task Porta_ocupada_lanca_ao_iniciar()
     {
         await using var second = new PanelServer(_port, _dir, _hub, _ => { }, _time);
