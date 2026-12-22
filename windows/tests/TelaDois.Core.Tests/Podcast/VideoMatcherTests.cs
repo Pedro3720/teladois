@@ -28,6 +28,16 @@ public class VideoMatcherTests
         Assert.Equal("b", Pick("Programa Fictício #12 Ana Exemplo", V("a", "Programa Fictício #13 Ana Exemplo"), V("b", "Programa Fictício #12 Ana Exemplo", 5)));
     }
 
+    [Theory]
+    [InlineData("Programa Fictício: conversa com Ana Exemplo", "Programa Fictício: conversa com Beto Modelo")]
+    [InlineData("Resumo da Manhã 21/12/2026", "Resumo da Manhã 22/12/2026")]
+    [InlineData("Programa Fictício #12 (2026)", "Programa Fictício #13 (2026)")]
+    public void Outro_episodio_do_mesmo_programa_recusa(string ours, string theirs)
+    {
+        Assert.Null(Pick(ours, V("a", theirs, 20)));
+        Assert.Equal("a", Pick(ours, V("a", ours + " | Podcast", 20)));
+    }
+
     [Fact]
     public void Entre_dois_escolhe_o_titulo_mais_parecido_e_na_duvida_nenhum()
     {

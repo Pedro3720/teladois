@@ -65,12 +65,23 @@ public class YouTubeClientTests
     [InlineData(403, """{"error":{"errors":[{"reason":"quotaExceeded"}]}}""", SearchOutcome.Quota)]
     [InlineData(403, """{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}""", SearchOutcome.Quota)]
     [InlineData(429, "", SearchOutcome.Quota)]
-    [InlineData(403, """{"error":"outro"}""", SearchOutcome.Unavailable)]
+    [InlineData(403, """{"error":"outro"}""", SearchOutcome.BadKey)]
+    [InlineData(403, "<html>portal do Wi-Fi", SearchOutcome.Unavailable)]
     [InlineData(500, "erro", SearchOutcome.Unavailable)]
     [InlineData(200, "<html>", SearchOutcome.Unavailable)]
     [InlineData(200, """{"items":[{"id":5}]}""", SearchOutcome.Unavailable)]
     public async Task Cada_erro_vira_a_situacao_certa(int status, string body, SearchOutcome expected) =>
         Assert.Equal(expected, await Outcome((HttpStatusCode)status, body));
+
+    [Fact]
+    public async Task Se_so_a_leitura_das_duracoes_falha_a_busca_nao_se_repete()
+    {
+        var handler = new Handler((HttpStatusCode.OK, Found), (HttpStatusCode.InternalServerError, ""), (HttpStatusCode.OK, $$"""{"items":[{{Video("a", "PT1H")}}]}"""));
+        using var client = new YouTubeClient(handler);
+        Assert.Equal(SearchOutcome.Unavailable, (await client.SearchAsync(Key, "Título", default)).Outcome);
+        Assert.Equal("a", Assert.Single((await client.SearchAsync(Key, "Título", default)).Videos).Id);
+        Assert.Equal(["search", "videos", "videos"], handler.Seen.Select(r => r.RequestUri!.Segments[^1]));
+    }
 
     [Fact]
     public async Task Resposta_enorme_e_indisponivel() =>

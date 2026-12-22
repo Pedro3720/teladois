@@ -94,6 +94,16 @@ test('salto que não pega (anúncio) passa a esperar 30 s', () => {
   assert.ok(w.seeks.at(-1) - w.seeks.at(-2) >= 30_000);
 });
 
+test('pulo da pessoa vale na hora mesmo depois de desistir', () => {
+  const w = world({ stuck: true });
+  w.pc += 100;
+  w.run(20);
+  const before = w.seeks.length;
+  w.pc += 15;
+  w.run(1);
+  assert.equal(w.seeks.length, before + 1);
+});
+
 test('pausado e fora do lugar: um salto só, sem tocar', () => {
   const w = world().run(2);
   w.playing = false;

@@ -99,7 +99,12 @@ test('pausa, pulo e velocidade do PC chegam ao vídeo', async ({ page }) => {
 test('velocidade que o YouTube não tem volta para a capa', async ({ page }) => {
   await open(page, { media: episode({ rate: 1.2 }) });
   await expect.poll(async () => (await player(page))?.count).toBe(1);
-  await expect(page.getByTestId('cover')).toBeVisible({ timeout: 6_000 });
+  await expect.poll(async () => (await player(page)).state, { timeout: 6_000 }).toBe(2);
+  await expect(page.getByTestId('cover')).toBeVisible();
+  const seeks = await page.evaluate(() => window.__yt.seeks.length);
+  await page.waitForTimeout(3_000);
+  expect(await page.evaluate(() => window.__yt.seeks.length)).toBe(seeks);
+  expect((await player(page)).state).toBe(2);
   pc.send(episode());
   await expect(frame(page)).toBeVisible();
 });
@@ -134,25 +139,43 @@ test('ao trocar de episódio a capa volta na hora', async ({ page }) => {
   await expect(page.getByTestId('cover')).toBeVisible();
 });
 
+const made = (page) => page.evaluate(() => window.__yt?.players.length ?? 0);
+
 for (const error of [100, 101, 150, 153]) {
-  test(`erro ${error} do YouTube deixa a capa e não insiste`, async ({ page }) => {
-    await open(page, { yt: { error } });
-    await expect.poll(() => page.evaluate(() => window.__yt?.players[0]?.dead)).toBe(true);
+  test(`erro ${error} do YouTube deixa a capa por 10 min`, async ({ page }) => {
+    await page.clock.install();
+    await open(page, { yt: { error }, media: episode({ state: 'paused' }) });
+    await expect.poll(async () => { await page.clock.runFor(300); return page.evaluate(() => window.__yt?.players[0]?.dead); }).toBe(true);
     await expect(page.getByTestId('cover')).toBeVisible();
-    await page.waitForTimeout(1000);
-    expect(await page.evaluate(() => window.__yt.players.length)).toBe(1);
+    await page.clock.runFor(9 * 60_000);
+    expect(await made(page)).toBe(1);
+    await page.clock.runFor(70_000);
+    expect(await made(page)).toBe(2);
   });
 }
 
-test('sem o YouTube fica a capa', async ({ page }) => {
-  await open(page, { music: false });
-  await page.unroute('https://www.youtube.com/**');
-  await page.route('https://www.youtube.com/**', (route) => route.abort());
-  await goTo(page, 'page-music');
-  await page.waitForTimeout(800);
-  await expect(page.getByTestId('cover')).toBeVisible();
-  await expect(page.locator('script[src*="youtube"]')).toHaveCount(0);
-});
+for (const [name, answer] of [
+  ['sem internet', (route) => route.abort()],
+  ['com o YouTube pela metade', (route) => route.fulfill({ contentType: 'text/javascript', body: 'if (!window.YT) var YT = { loading: 1 };' })],
+]) {
+  test(`${name} fica a capa e o vídeo volta depois`, async ({ page }) => {
+    await page.clock.install();
+    await open(page, { music: false, media: episode({ state: 'paused' }) });
+    await page.unroute('https://www.youtube.com/**');
+    let asked = 0;
+    await page.route('https://www.youtube.com/**', (route) => { asked += 1; return answer(route); });
+    await goTo(page, 'page-music');
+    await expect.poll(async () => { await page.clock.runFor(300); return asked; }).toBe(1);
+    await page.clock.runFor(25_000);
+    await expect(page.getByTestId('cover')).toBeVisible();
+    await expect(page.locator('script[src*="youtube"]')).toHaveCount(0);
+    expect(asked).toBe(1);
+    await page.unroute('https://www.youtube.com/**');
+    await fakeYouTube(page);
+    await page.clock.runFor(62_000);
+    await expect.poll(async () => { await page.clock.runFor(300); return frame(page).isVisible(); }).toBe(true);
+  });
+}
 
 test('player que nunca começa volta para a capa', async ({ page }) => {
   await page.clock.install();
@@ -161,6 +184,10 @@ test('player que nunca começa volta para a capa', async ({ page }) => {
   await expect(frame(page)).toBeVisible();
   await page.clock.runFor(31_000);
   await expect(page.getByTestId('cover')).toBeVisible();
+  await page.clock.runFor(62_000);
+  expect(await made(page)).toBe(2);
+  await page.clock.runFor(5 * 60_000);
+  expect(await made(page)).toBe(2);
 });
 
 test('depois do fim do vídeo volta a capa, e o vídeo volta se o PC recuar', async ({ page }) => {

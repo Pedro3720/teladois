@@ -24,6 +24,12 @@ public sealed class VideoHub
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan NotFoundFor = TimeSpan.FromHours(24);
 
+    /// <summary>O mesmo título com outra duração (transmissão ao vivo) reaproveita a busca por este tempo.</summary>
+    public static readonly TimeSpan ReuseFor = TimeSpan.FromHours(6);
+
+    /// <summary>O YouTube dá 100 por dia; o resto fica para conferir a chave.</summary>
+    public const int MaxSearchesPerDay = 80;
+
     private readonly MediaHub _media;
     private readonly IVideoSearch _search;
     private readonly IVideoSettings _settings;
@@ -39,6 +45,12 @@ public sealed class VideoHub
     private string? _channel;
     private DateTimeOffset _blockedUntil = DateTimeOffset.MinValue;
     private SearchOutcome? _problem;
+    private int _viewers;
+
+    // Só no laço de RunAsync.
+    private readonly Dictionary<string, (IReadOnlyList<VideoCandidate> Videos, DateTimeOffset At)> _recent = [];
+    private DateTimeOffset _dayEnds = DateTimeOffset.MinValue;
+    private int _searchesToday;
 
     public VideoHub(MediaHub media, IVideoSearch search, IVideoSettings settings, VideoMemory memory, Action<string> log, TimeProvider? time = null) =>
         (_media, _search, _settings, _memory, _log, _time) = (media, search, settings, memory, log, time ?? TimeProvider.System);
@@ -66,6 +78,19 @@ public sealed class VideoHub
                 return _problem;
             }
         }
+    }
+
+    /// <summary>Um celular chegou. Sem nenhum, nada é procurado nem enviado ao Google.</summary>
+    public void Attach()
+    {
+        Interlocked.Increment(ref _viewers);
+        OnMedia();
+    }
+
+    public void Detach()
+    {
+        Interlocked.Decrement(ref _viewers);
+        OnMedia();
     }
 
     /// <summary>A chave ou a opção mudou: esquece os bloqueios e recomeça.</summary>
@@ -140,7 +165,7 @@ public sealed class VideoHub
     private void OnMedia()
     {
         var state = _media.Snapshot().State;
-        var key = _settings.Enabled && !string.IsNullOrEmpty(_settings.Key) && state.Duration >= VideoMatcher.MinDuration
+        var key = Volatile.Read(ref _viewers) > 0 && _settings.Enabled && !string.IsNullOrEmpty(_settings.Key) && state.Duration >= VideoMatcher.MinDuration
             ? VideoMemory.KeyFor(state) : null;
         bool cleared;
         lock (_gate)
@@ -183,12 +208,38 @@ public sealed class VideoHub
         {
             return null;
         }
+        now = _time.GetUtcNow();
+        foreach (var old in _recent.Where(r => now - r.Value.At >= ReuseFor).Select(r => r.Key).ToList())
+        {
+            _recent.Remove(old);
+        }
+        if (_recent.TryGetValue(title, out var recent))
+        {
+            if (VideoMatcher.Pick(title, duration, recent.Videos) is not { } again)
+            {
+                return ReuseFor - (now - recent.At);
+            }
+            _memory.Remember(key, again, now);
+            Publish(key, title, again.Id, again.ChannelId);
+            return null;
+        }
+        if (now >= _dayEnds)
+        {
+            (_dayEnds, _searchesToday) = (NextQuotaReset(now), 0);
+        }
+        if (_searchesToday >= MaxSearchesPerDay)
+        {
+            Report(SearchOutcome.Quota, now, apiKey);
+            return _dayEnds - now;
+        }
+        _searchesToday++;
         var reply = await _search.SearchAsync(apiKey, title, ct);
         now = _time.GetUtcNow();
         Report(reply.Outcome, now, apiKey);
         switch (reply.Outcome)
         {
             case SearchOutcome.Ok:
+                _recent[title] = (reply.Videos, now);
                 var video = VideoMatcher.Pick(title, duration, reply.Videos);
                 _memory.Remember(key, video, now);
                 _log(video is null ? "vídeo: episódio não achado no YouTube" : "vídeo: episódio achado no YouTube");

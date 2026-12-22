@@ -11,7 +11,11 @@ public static partial class VideoMatcher
 {
     public static readonly TimeSpan MinDuration = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan MaxDifference = TimeSpan.FromSeconds(60);
-    private const double MinScore = 0.6;
+    private const double MinScore = 0.8;
+
+    /// <summary>Palavras que aparecem em qualquer título e não dizem qual é o episódio.</summary>
+    private static readonly HashSet<string> Common =
+        ["com", "para", "por", "que", "uma", "dos", "das", "nos", "nas", "the", "and", "with", "podcast", "episodio", "episode"];
 
     [GeneratedRegex(@"[\p{L}\p{N}]+")]
     private static partial Regex Word();
@@ -38,11 +42,12 @@ public static partial class VideoMatcher
         return twin ? null : ranked[0].Video;
     }
 
-    /// <summary>Parte das palavras do episódio que está no vídeo; números de episódio diferentes zeram.</summary>
+    /// <summary>Parte das palavras do episódio que está no vídeo; números que não combinam (episódio, data) zeram.</summary>
     private static double Score(HashSet<string> wanted, HashSet<string> found)
     {
-        var numbers = wanted.Where(IsNumber).ToList();
-        if (wanted.Count < 2 || (numbers.Count > 0 && found.Any(IsNumber) && !numbers.Any(found.Contains)))
+        var ours = wanted.Where(IsNumber).ToHashSet();
+        var theirs = found.Where(IsNumber).ToHashSet();
+        if (wanted.Count < 2 || !(ours.IsSubsetOf(theirs) || theirs.IsSubsetOf(ours)))
         {
             return 0;
         }
@@ -55,6 +60,6 @@ public static partial class VideoMatcher
     private static HashSet<string> Words(string text)
     {
         var plain = string.Concat(text.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
-        return [.. Word().Matches(plain.ToLowerInvariant()).Select(m => m.Value).Where(w => w.Length > 2 || IsNumber(w))];
+        return [.. Word().Matches(plain.ToLowerInvariant()).Select(m => m.Value).Where(w => IsNumber(w) || (w.Length > 2 && !Common.Contains(w)))];
     }
 }

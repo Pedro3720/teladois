@@ -156,7 +156,7 @@ internal sealed class DayWindow : Form
         ShowVideoState();
     }
 
-    private const string Refused = "O Google recusou a chave. Confira se a YouTube Data API está ativada.";
+    private const string Refused = "O Google recusou a chave. Confira se a YouTube Data API está ativada e liberada nas restrições da chave.";
 
     private void ShowVideoState()
     {

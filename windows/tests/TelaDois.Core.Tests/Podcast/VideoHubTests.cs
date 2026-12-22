@@ -60,6 +60,7 @@ public sealed class VideoHubTests : IAsyncLifetime
     public Task InitializeAsync()
     {
         _hub = NewHub();
+        _hub.Attach();
         _running = _hub.RunAsync(_cts.Token);
         return Task.CompletedTask;
     }
@@ -156,6 +157,47 @@ public sealed class VideoHubTests : IAsyncLifetime
         _source.Raise(Episode("Ana"));
         await Until(() => _hub.Snapshot() is not null);
         Assert.Equal(1, _search.Count);
+    }
+
+    [Fact]
+    public async Task Sem_celular_nada_e_procurado()
+    {
+        _hub.Detach();
+        _source.Raise(Episode("Ana"));
+        await Pass(TimeSpan.FromSeconds(30));
+        Assert.Equal(0, _search.Count);
+        _hub.Attach();
+        await Until(() => _hub.Snapshot()?.VideoId == A);
+        _hub.Detach();
+        Assert.Null(_hub.Snapshot());
+    }
+
+    [Fact]
+    public async Task Duracao_que_cresce_gasta_uma_busca_so()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            _source.Raise(Episode("Ana", 30 + i));
+            await Pass(TimeSpan.FromSeconds(4));
+        }
+        Assert.Equal(1, _search.Count);
+        _source.Raise(Episode("Ana")); // a duração certa acha com a busca já feita
+        await Until(() => _hub.Snapshot()?.VideoId == A);
+        Assert.Equal(1, _search.Count);
+    }
+
+    [Fact]
+    public async Task Teto_de_buscas_por_dia()
+    {
+        for (var i = 0; i < VideoHub.MaxSearchesPerDay + 2; i++)
+        {
+            _source.Raise(Episode($"Bia {i}"));
+            var wanted = Math.Min(i + 1, VideoHub.MaxSearchesPerDay);
+            await Until(() => _search.Count == wanted && (i < VideoHub.MaxSearchesPerDay || _hub.Problem == SearchOutcome.Quota), TimeSpan.FromSeconds(1));
+        }
+        await Pass(TimeSpan.FromMinutes(10));
+        Assert.Equal(VideoHub.MaxSearchesPerDay, _search.Count);
+        await Until(() => _search.Count > VideoHub.MaxSearchesPerDay, TimeSpan.FromMinutes(10));
     }
 
     [Fact]

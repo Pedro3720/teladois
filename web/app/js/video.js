@@ -6,12 +6,21 @@ const DETAIL_MS = 8_000;
 const RETRY_MS = 60_000;          // sem internet: tenta de novo logo
 const REFUSED_MS = 10 * 60_000;   // o YouTube recusou este vídeo
 const START_MS = 30_000;          // tempo para o player abrir e começar
+const API_MS = 20_000;
 
 let apiReady = null;
 const loadApi = () => (apiReady ??= new Promise((resolve, reject) => {
-  window.onYouTubeIframeAPIReady = () => resolve(window.YT);
   const script = Object.assign(document.createElement('script'), { src: API });
-  script.onerror = () => { script.remove(); apiReady = null; reject(new Error('sem internet')); };
+  const giveUp = () => {
+    script.remove();
+    apiReady = null;
+    window.YT = undefined;   // senão o script do YouTube acha que já está carregando e não tenta de novo
+    reject(new Error('sem internet'));
+  };
+  // O primeiro script pode chegar e o que ele carrega, não.
+  const timer = setTimeout(giveUp, API_MS);
+  window.onYouTubeIframeAPIReady = () => { clearTimeout(timer); resolve(window.YT); };
+  script.onerror = () => { clearTimeout(timer); giveUp(); };
   document.head.append(script);
 }));
 
@@ -24,6 +33,7 @@ export function startVideo($, { send, position, isShown, onActive }) {
   let ready = false;
   let creating = false;
   let aliveAt = 0;         // última vez que o player estava como deveria
+  let played = false;
   let askedRate = 0;
   let askedAt = 0;
   let failedId = '';
@@ -50,6 +60,7 @@ export function startVideo($, { send, position, isShown, onActive }) {
     player = null;
     playerId = '';
     ready = false;
+    played = false;
     askedRate = 0;
     $('video').replaceChildren();
     sync.reset();
@@ -135,15 +146,20 @@ export function startVideo($, { send, position, isShown, onActive }) {
     const inside = target >= 0 && (!length || target < length - 1) && rateFits(rate, now);
     const wantPlaying = playing && inside;
     const state = player.getPlayerState();
+    if (state === 1) played = true;
     if (!wantPlaying || state === 1) aliveAt = now;
-    if (now - aliveAt > START_MS) { fail(REFUSED_MS); return; }
+    if (now - aliveAt > START_MS) {
+      // Internet que caiu ou anúncio comprido: tenta logo. Se nem começou pela segunda vez, é recusa.
+      fail(played || state === 3 || failedId !== video.id ? RETRY_MS : REFUSED_MS);
+      return;
+    }
     show(inside);
     onActive(wantPlaying);
     if (!player.isMuted()) player.mute();
+    if (!inside) { if (state === 1) player.pauseVideo(); return; }
 
     const current = player.getCurrentTime();
-    const place = inside || !length ? Math.max(0, target) : Math.min(Math.max(0, target), Math.max(0, length - 1));
-    const action = sync.step({ now, target: place, current, wantPlaying, state, rate });
+    const action = sync.step({ now, target, current, wantPlaying, state, rate });
     if (action?.play) player.playVideo();
     if (action?.pause) player.pauseVideo();
     if (action?.seekTo !== undefined) player.seekTo(action.seekTo, true);

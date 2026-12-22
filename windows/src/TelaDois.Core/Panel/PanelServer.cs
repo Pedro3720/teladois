@@ -257,6 +257,7 @@ public sealed class PanelServer : IAsyncDisposable
         if (_video is not null)
         {
             _video.Changed += OnVideoChanged;
+            _video.Attach();
         }
         _log("painel: celular conectado");
         try
@@ -311,6 +312,7 @@ public sealed class PanelServer : IAsyncDisposable
             if (_video is not null)
             {
                 _video.Changed -= OnVideoChanged;
+                _video.Detach();
             }
             refresh.Dispose();
             await refreshing;

@@ -24,6 +24,7 @@ public sealed class YouTubeClient : IVideoSearch, IDisposable
     private static readonly string[] KeyReasons = ["keyInvalid", "API_KEY_INVALID", "accessNotConfigured", "SERVICE_DISABLED", "API_KEY_SERVICE_BLOCKED"];
     private static readonly string[] QuotaReasons = ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "RATE_LIMIT_EXCEEDED"];
     private readonly HttpClient _http;
+    private volatile Tuple<string, List<string>>? _found; // a busca custa caro: se só a leitura das durações falhar, ela não se repete
 
     public YouTubeClient(HttpMessageHandler? handler = null) =>
         _http = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
@@ -37,19 +38,27 @@ public sealed class YouTubeClient : IVideoSearch, IDisposable
         try
         {
             var query = Uri.EscapeDataString(title.Length > MaxTitle ? title[..MaxTitle] : title);
-            var (outcome, found) = await GetAsync(key,
-                $"search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&fields=items(id/videoId)&q={query}", ct);
-            if (outcome != SearchOutcome.Ok)
+            if (_found is not { } last || last.Item1 != title)
             {
-                return new SearchReply(outcome, []);
+                var (searched, reply) = await GetAsync(key,
+                    $"search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&fields=items(id/videoId)&q={query}", ct);
+                if (searched != SearchOutcome.Ok)
+                {
+                    return new SearchReply(searched, []);
+                }
+                _found = last = Tuple.Create(title, Items(reply).Select(i => (string?)i["id"]?["videoId"]).OfType<string>().ToList());
             }
-            var ids = Items(found).Select(i => (string?)i["id"]?["videoId"]).OfType<string>().ToList();
-            if (ids.Count == 0)
+            if (last.Item2.Count == 0)
             {
+                _found = null;
                 return new SearchReply(SearchOutcome.Ok, []);
             }
-            (outcome, found) = await GetAsync(key,
-                $"videos?part=snippet,contentDetails,status&fields=items(id,snippet(title,channelId),contentDetails/duration,status(embeddable,privacyStatus))&id={Uri.EscapeDataString(string.Join(',', ids))}", ct);
+            var (outcome, found) = await GetAsync(key,
+                $"videos?part=snippet,contentDetails,status&fields=items(id,snippet(title,channelId),contentDetails/duration,status(embeddable,privacyStatus))&id={Uri.EscapeDataString(string.Join(',', last.Item2))}", ct);
+            if (outcome == SearchOutcome.Ok)
+            {
+                _found = null;
+            }
             return new SearchReply(outcome, outcome == SearchOutcome.Ok ? [.. Items(found).Select(Candidate).OfType<VideoCandidate>()] : []);
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException or FormatException
@@ -73,16 +82,17 @@ public sealed class YouTubeClient : IVideoSearch, IDisposable
             return (SearchOutcome.Ok, JsonNode.Parse(body));
         }
         var reasons = response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden ? Reasons(JsonNode.Parse(body)) : [];
-        if (reasons.Any(KeyReasons.Contains))
+        if (response.StatusCode == HttpStatusCode.TooManyRequests || reasons.Any(QuotaReasons.Contains))
         {
-            return (SearchOutcome.BadKey, null);
+            return (SearchOutcome.Quota, null);
         }
-        return (response.StatusCode == HttpStatusCode.TooManyRequests || reasons.Any(QuotaReasons.Contains) ? SearchOutcome.Quota : SearchOutcome.Unavailable, null);
+        // 403 sem ser cota: a chave não pode usar esta API daqui (restrição por site, IP ou API).
+        return (response.StatusCode == HttpStatusCode.Forbidden || reasons.Any(KeyReasons.Contains) ? SearchOutcome.BadKey : SearchOutcome.Unavailable, null);
     }
 
     private static List<string> Reasons(JsonNode? body) =>
         [.. new[] { "errors", "details" }
-            .SelectMany(list => body?["error"]?[list] as JsonArray ?? [])
+            .SelectMany(list => ((body as JsonObject)?["error"] as JsonObject)?[list] as JsonArray ?? [])
             .Select(e => (string?)(e as JsonObject)?["reason"]).OfType<string>()];
 
     private static IEnumerable<JsonObject> Items(JsonNode? body) => (body?["items"] as JsonArray ?? []).OfType<JsonObject>();

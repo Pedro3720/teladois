@@ -14,8 +14,12 @@ export function createSync({ lead = 0.8, onLead = () => {} } = {}) {
   let playingSince = null;
   let measuring = false;   // houve um salto e o resultado dele ainda não foi medido
   let misses = 0;
+  let expected = null;     // onde o PC estaria se ninguém tivesse pulado
 
   function step({ now, target, current, wantPlaying, state, rate }) {
+    const jumped = expected && Math.abs(target - (expected.target + (wantPlaying ? ((now - expected.now) / 1000) * rate : 0))) > JUMP;
+    expected = { now, target };
+    if (jumped) misses = 0;   // pulo da pessoa: vale na hora, mesmo depois de saltos que não pegaram
     if (!wantPlaying) {
       playingSince = null;
       measuring = false;
@@ -58,5 +62,5 @@ export function createSync({ lead = 0.8, onLead = () => {} } = {}) {
     return { seekTo: landing };
   }
 
-  return { step, reset() { lastSeek = -Infinity; lastPlay = -Infinity; playingSince = null; measuring = false; misses = 0; } };
+  return { step, reset() { lastSeek = -Infinity; lastPlay = -Infinity; playingSince = null; measuring = false; misses = 0; expected = null; } };
 }
