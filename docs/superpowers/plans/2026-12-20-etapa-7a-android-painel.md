@@ -2266,13 +2266,13 @@ public class AdbServerClientTests
     public void Parse_le_serial_estado_e_modelo()
     {
         var devices = AdbServerClient.Parse(
-            "RXCX20804BA            device product:a54xnsxx model:SM_A546E device:a54x transport_id:3\n" +
+            "SERIAL0A54            device product:a54xnsxx model:SM_A546E device:a54x transport_id:3\n" +
             "ZY22ABC                unauthorized usb:1-2 transport_id:4\n" +
             "emulator-5554          offline\n" +
             "abc                    recovery\n");
         Assert.Equal(
             [
-                new AdbDevice("RXCX20804BA", AdbDeviceState.Device, "SM A546E"),
+                new AdbDevice("SERIAL0A54", AdbDeviceState.Device, "SM A546E"),
                 new AdbDevice("ZY22ABC", AdbDeviceState.Unauthorized, null),
                 new AdbDevice("emulator-5554", AdbDeviceState.Offline, null),
                 new AdbDevice("abc", AdbDeviceState.Other, null),
@@ -2290,13 +2290,13 @@ public class AdbServerClientTests
         var client = new AdbServerClient(server.Endpoint);
         var lists = new List<IReadOnlyList<AdbDevice>>();
         server.Push("");
-        server.Push("RXCX20804BA\tdevice product:a model:SM_A546E device:b\n");
+        server.Push("SERIAL0A54\tdevice product:a model:SM_A546E device:b\n");
         server.Push(null);
         await Assert.ThrowsAnyAsync<IOException>(() => client.TrackDevicesAsync(l => { lists.Add(l); return Task.CompletedTask; }, CancellationToken.None));
         Assert.Equal("host:track-devices-l", await server.Request.Task);
         Assert.Equal(2, lists.Count);
         Assert.Empty(lists[0]);
-        Assert.Equal("RXCX20804BA", Assert.Single(lists[1]).Serial);
+        Assert.Equal("SERIAL0A54", Assert.Single(lists[1]).Serial);
     }
 
     [Fact]
@@ -2323,7 +2323,7 @@ namespace TelaDois.Core.Tests.Android;
 
 public class AdbBridgeTests
 {
-    private const string A54 = "RXCX20804BA\tdevice product:a54 model:SM_A546E device:a54x\n";
+    private const string A54 = "SERIAL0A54\tdevice product:a54 model:SM_A546E device:a54x\n";
 
     private static async Task<AndroidStatus> WaitForAsync(AdbBridge bridge, Func<AndroidStatus, bool> condition)
     {
@@ -2361,7 +2361,7 @@ public class AdbBridgeTests
         Assert.Equal("Android: SM A546E conectado", status.Text);
         server.Push(A54);
         await Task.Delay(100);
-        Assert.Equal(["-s RXCX20804BA reverse tcp:7101 tcp:7101"], runner.Calls);
+        Assert.Equal(["-s SERIAL0A54 reverse tcp:7101 tcp:7101"], runner.Calls);
         await cts.CancelAsync();
         await running;
     }
@@ -2393,7 +2393,7 @@ public class AdbBridgeTests
         var bridge = new AdbBridge(runner, new AdbServerClient(server.Endpoint), 7101, _ => { });
         using var cts = new CancellationTokenSource();
         var running = bridge.RunAsync(cts.Token);
-        server.Push("RXCX20804BA\tunauthorized usb:1-1\n");
+        server.Push("SERIAL0A54\tunauthorized usb:1-1\n");
         var status = await WaitForAsync(bridge, s => s.Kind == AndroidLinkKind.Unauthorized);
         Assert.Equal("Android: aceite a depuração USB no celular", status.Text);
         Assert.Empty(runner.Calls);
@@ -3120,8 +3120,8 @@ git commit -m "feat(tray): painel do Android na bandeja (mídia do Windows, serv
 
 Com o `TelaDois.exe` publicado aberto e o A54 plugado e autorizado:
 ```bash
-adb -s RXCX20804BA reverse --list            # deve listar tcp:7101 tcp:7101
-adb -s RXCX20804BA shell am start -a android.intent.action.VIEW -d http://localhost:7101/ com.android.chrome
+adb -s SERIAL0A54 reverse --list            # deve listar tcp:7101 tcp:7101
+adb -s SERIAL0A54 shell am start -a android.intent.action.VIEW -d http://localhost:7101/ com.android.chrome
 ```
 Instalar como app (Chrome, menu, "Instalar app"; o Pedro toca, ou via `adb shell input` com print antes de cada toque) e abrir pelo ícone. Conferir com prints (`adb exec-out screencap -p > builds/a54-<nome>.png`, girando o celular na horizontal):
 - relógio, data, temperatura (aceitar a localização no celular) e bateria com o raio carregando;

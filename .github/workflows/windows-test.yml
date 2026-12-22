@@ -4,6 +4,7 @@ on:
     branches: [main, "etapa-*"]
     paths:
       - "windows/**"
+      - "tools/vdd/**"
       - ".github/workflows/windows-test.yml"
   workflow_dispatch:
 

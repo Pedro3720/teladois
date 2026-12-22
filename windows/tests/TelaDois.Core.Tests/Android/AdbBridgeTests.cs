@@ -7,7 +7,7 @@ namespace TelaDois.Core.Tests.Android;
 
 public class AdbBridgeTests
 {
-    private const string A54 = "RXCX20804BA\tdevice product:a54 model:SM_A546E device:a54x\n";
+    private const string A54 = "SERIAL0A54\tdevice product:a54 model:SM_A546E device:a54x\n";
 
     private static async Task<AndroidStatus> WaitForAsync(AdbBridge bridge, Func<AndroidStatus, bool> condition)
     {
@@ -45,7 +45,7 @@ public class AdbBridgeTests
         Assert.Equal("Android: SM A546E conectado", status.Text);
         server.Push(A54);
         await Task.Delay(100);
-        Assert.Equal(["-s RXCX20804BA reverse tcp:7101 tcp:7101"], runner.Calls);
+        Assert.Equal(["-s SERIAL0A54 reverse tcp:7101 tcp:7101"], runner.Calls);
         await cts.CancelAsync();
         await running;
     }
@@ -77,7 +77,7 @@ public class AdbBridgeTests
         var bridge = new AdbBridge(runner, new AdbServerClient(server.Endpoint), 7101, _ => { });
         using var cts = new CancellationTokenSource();
         var running = bridge.RunAsync(cts.Token);
-        server.Push("RXCX20804BA\tunauthorized usb:1-1\n");
+        server.Push("SERIAL0A54\tunauthorized usb:1-1\n");
         var status = await WaitForAsync(bridge, s => s.Kind == AndroidLinkKind.Unauthorized);
         Assert.Equal("Android: aceite a depuração USB no celular", status.Text);
         Assert.Empty(runner.Calls);

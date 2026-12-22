@@ -1,10 +1,10 @@
 <?xml version='1.0' encoding='utf-8'?>
 <!-- Configuração do Virtual Display Driver 25.7.23 para o TelaDois (instalada por tools/vdd/instalar-vdd.ps1). -->
-<!-- 1 monitor sempre instalado: o TelaDois só o põe e tira do desktop. Resoluções em paisagem dos iPhones 15/16/17. -->
+<!-- 3 monitores: dois Androids e uma reserva para o iPhone. O TelaDois só os põe e tira do desktop. Resoluções em paisagem dos iPhones 15/16/17 e dos Androids. -->
 <!-- Mesmo formato do vdd_settings.xml que vem no pacote 25.7.23 (bloco <options>). -->
 <vdd_settings>
     <monitors>
-        <count>1</count>
+        <count>3</count>
     </monitors>
     <gpu>
         <friendlyname>default</friendlyname>
@@ -66,6 +66,37 @@
         </resolution>
         <resolution>
             <width>1564</width>
+            <height>720</height>
+            <refresh_rate>60</refresh_rate>
+        </resolution>
+        <!-- Etapa 7b: Androids deitados. Galaxy A54 (2340x1080) e Galaxy A12 (1600x720), do menor para o maior. -->
+        <resolution>
+            <width>1338</width>
+            <height>618</height>
+            <refresh_rate>60</refresh_rate>
+        </resolution>
+        <resolution>
+            <width>1560</width>
+            <height>720</height>
+            <refresh_rate>60</refresh_rate>
+        </resolution>
+        <resolution>
+            <width>1872</width>
+            <height>864</height>
+            <refresh_rate>60</refresh_rate>
+        </resolution>
+        <resolution>
+            <width>2340</width>
+            <height>1080</height>
+            <refresh_rate>60</refresh_rate>
+        </resolution>
+        <resolution>
+            <width>1334</width>
+            <height>600</height>
+            <refresh_rate>60</refresh_rate>
+        </resolution>
+        <resolution>
+            <width>1600</width>
             <height>720</height>
             <refresh_rate>60</refresh_rate>
         </resolution>
