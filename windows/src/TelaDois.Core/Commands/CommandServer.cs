@@ -96,10 +96,8 @@ public sealed class CommandServer(string name, ICommandTarget target, Action<str
                 var reply = line is null ? CommandProtocol.InvalidReply : CommandProtocol.Handle(line, target, log);
                 await pipe.WriteAsync(Encoding.UTF8.GetBytes(reply.Line + "\n"), limit.Token);
                 await pipe.FlushAsync(limit.Token);
-                if (OperatingSystem.IsWindows())
-                {
-                    pipe.WaitForPipeDrain(); // a Central lê a resposta antes de a conexão fechar
-                }
+                // Sem WaitForPipeDrain: ele espera sem limite o cliente ler, e um cliente que não lê travaria esta
+                // instância. Fechar o handle (sem DisconnectNamedPipe) deixa a resposta no pipe para o cliente ler.
                 if (reply.Quit)
                 {
                     target.Quit();

@@ -92,6 +92,31 @@ public sealed class CommandServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Clientes_que_nao_leem_a_resposta_nao_travam_o_canal()
+    {
+        var silent = new List<NamedPipeClientStream>();
+        try
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                var pipe = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.Asynchronous);
+                silent.Add(pipe);
+                await pipe.ConnectAsync(2000);
+                await pipe.WriteAsync(Encoding.UTF8.GetBytes("{\"cmd\":\"estado\"}\n"));
+            }
+            var reply = await SendAsync("{\"cmd\":\"estado\"}\n").WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.Equal("desconectado", Field(reply, "iphone"));
+        }
+        finally
+        {
+            foreach (var pipe in silent)
+            {
+                await pipe.DisposeAsync();
+            }
+        }
+    }
+
+    [Fact]
     public void So_o_usuario_atual_tem_acesso()
     {
         if (OperatingSystem.IsWindows())
