@@ -1,6 +1,7 @@
 using System.Net;
 using TelaDois.Core;
 using TelaDois.Core.Android;
+using TelaDois.Core.Commands;
 using TelaDois.Core.Display;
 using TelaDois.Core.Link;
 using TelaDois.Core.Media;
@@ -11,7 +12,7 @@ using TelaDois.Core.Video;
 namespace TelaDois.Tray;
 
 /// <summary>Ícone na bandeja: estado do túnel, Modo monitor (Win+Shift+]), tela preta (Win+Shift+[) e o monitor duplicado sem driver.</summary>
-internal sealed class TrayContext : ApplicationContext
+internal sealed class TrayContext : ApplicationContext, ICommandTarget
 {
     /// <summary>Ao sair, quanto esperar a sessão descartar o vídeo e mandar BYE.</summary>
     private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(6);
@@ -35,6 +36,10 @@ internal sealed class TrayContext : ApplicationContext
     private readonly Task _android;
     private PanelServer? _panel;
     private WindowsMediaSource? _media;
+    private readonly CommandServer _commands;
+
+    /// <summary>Último estado do painel do Android, para o canal da Central; null = o painel parou.</summary>
+    private volatile AndroidStatus? _androidStatus = new(AndroidLinkKind.Waiting);
     private volatile bool _closing;
     private TunnelState? _lastState;
     private int _ffmpegWarned;
@@ -153,6 +158,16 @@ internal sealed class TrayContext : ApplicationContext
             await service.RunAsync(_cts.Token);
         });
         _android = Task.Run(() => RunAndroidAsync(_cts.Token));
+        _commands = new CommandServer(CommandServer.DefaultName, this, _log.Write);
+        try
+        {
+            _commands.Start();
+            _log.Write($@"canal de comandos em \\.\pipe\{CommandServer.DefaultName}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _log.Write($"canal de comandos indisponível: {e.Message}");
+        }
     }
 
     /// <summary>
@@ -174,13 +189,19 @@ internal sealed class TrayContext : ApplicationContext
             catch (HttpListenerException e)
             {
                 _log.Write($"painel do Android indisponível: porta {PanelServer.DefaultPort} em uso ({e.Message})");
+                _androidStatus = null;
                 PostToUi(() => _androidItem.Text = $"Android: porta {PanelServer.DefaultPort} em uso");
                 return;
             }
             var adb = AdbLocator.Find(_settings.AdbPath);
             _log.Write(adb is null ? "adb: não encontrado" : $"adb: {adb}");
             var bridge = new AdbBridge(adb is null ? null : new SystemAdbRunner(adb), new AdbServerClient(AdbServerClient.DefaultEndpoint), PanelServer.DefaultPort, _log.Write);
-            bridge.StatusChanged += status => PostToUi(() => _androidItem.Text = status.Text);
+            bridge.StatusChanged += status =>
+            {
+                _androidStatus = status;
+                PostToUi(() => _androidItem.Text = status.Text);
+            };
+            _androidStatus = bridge.Status;
             PostToUi(() => _androidItem.Text = bridge.Status.Text);
             await bridge.RunAsync(ct);
         }
@@ -190,6 +211,7 @@ internal sealed class TrayContext : ApplicationContext
         catch (Exception e)
         {
             _log.Write($"painel do Android parou: {e.Message}");
+            _androidStatus = null;
             PostToUi(() => _androidItem.Text = "Android: parado (veja o registro)");
         }
     }
@@ -352,10 +374,9 @@ internal sealed class TrayContext : ApplicationContext
         }
     }
 
-    private void FillMonitors(ToolStripMenuItem menu)
+    /// <summary>Monitores que podem ser transmitidos: todos menos o monitor virtual (duplicá-lo seria transmitir o próprio iPhone).</summary>
+    private IReadOnlyList<DisplayOutput> StreamableMonitors()
     {
-        menu.DropDownItems.Clear();
-        // O monitor virtual (estendido agora) não entra na lista: duplicá-lo seria transmitir o próprio iPhone.
         string? virtualMonitor;
         try
         {
@@ -366,25 +387,32 @@ internal sealed class TrayContext : ApplicationContext
             _log.Write($"não deu para procurar o monitor virtual: {e.Message}");
             virtualMonitor = null;
         }
-        var outputs = DisplayCatalog.Without(DisplayCatalog.Enumerate(), virtualMonitor);
+        return DisplayCatalog.Without(DisplayCatalog.Enumerate(), virtualMonitor);
+    }
+
+    private void SaveMonitor(DisplayOutput output)
+    {
+        _settings.Monitor = output.DeviceName;
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _log.Write($"não deu para salvar a escolha do monitor: {e.Message}");
+        }
+        _log.Write($"monitor transmitido: {output.DeviceName} (vale na próxima conexão)");
+    }
+
+    private void FillMonitors(ToolStripMenuItem menu)
+    {
+        menu.DropDownItems.Clear();
+        var outputs = StreamableMonitors();
         var current = DisplayCatalog.Choose(outputs, _settings.Monitor);
         foreach (var output in outputs)
         {
-            var label = $"{output.DeviceName.Replace(@"\\.\", "")} · {output.Width}×{output.Height}{(output.IsPrimary ? " (principal)" : "")}";
-            var item = new ToolStripMenuItem(label) { Checked = output == current };
-            item.Click += (_, _) =>
-            {
-                _settings.Monitor = output.DeviceName;
-                try
-                {
-                    _settings.Save();
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    _log.Write($"não deu para salvar a escolha do monitor: {e.Message}");
-                }
-                _log.Write($"monitor transmitido: {output.DeviceName} (vale na próxima conexão)");
-            };
+            var item = new ToolStripMenuItem(DisplayCatalog.Label(output)) { Checked = output == current };
+            item.Click += (_, _) => SaveMonitor(output);
             menu.DropDownItems.Add(item);
         }
         if (outputs.Count == 0)
@@ -393,11 +421,92 @@ internal sealed class TrayContext : ApplicationContext
         }
     }
 
+    // Canal de comandos da Central do Celular. Os pedidos chegam na thread do pipe e rodam na thread da bandeja,
+    // como um clique no menu; com o TelaDois saindo, viram {"erro":"falha no TelaDois"}.
+
+    private T OnUi<T>(Func<T> action)
+    {
+        if (_closing)
+        {
+            throw new InvalidOperationException("o TelaDois está saindo");
+        }
+        T result = default!;
+        _ui.Send(_ => result = action(), null);
+        return result;
+    }
+
+    CommandState ICommandTarget.State() => OnUi(() => new CommandState(
+        _monitor.IsConnected,
+        AndroidStateText.For(_androidStatus),
+        _androidStatus?.Model,
+        _monitor.WantsVideo,
+        _monitor.WantsDark,
+        DisplayCatalog.Choose(StreamableMonitors(), _settings.Monitor)?.DeviceName));
+
+    bool ICommandTarget.SetMonitor(bool on) => OnUi(() =>
+    {
+        if (!_monitor.IsConnected)
+        {
+            return false;
+        }
+        if (_monitor.WantsVideo != on)
+        {
+            ToggleMonitor();
+        }
+        return true;
+    });
+
+    bool ICommandTarget.SetDark(bool on) => OnUi(() =>
+    {
+        if (!_monitor.IsConnected || !_monitor.WantsVideo)
+        {
+            return false;
+        }
+        if (_monitor.WantsDark != on)
+        {
+            ToggleDark();
+        }
+        return true;
+    });
+
+    IReadOnlyList<MonitorChoice> ICommandTarget.Monitors() =>
+        OnUi(() => StreamableMonitors().Select(o => new MonitorChoice(o.DeviceName, DisplayCatalog.Label(o))).ToList());
+
+    bool ICommandTarget.ChooseMonitor(string id) => OnUi(() =>
+    {
+        var output = StreamableMonitors().FirstOrDefault(o => o.DeviceName == id);
+        if (output is null)
+        {
+            return false;
+        }
+        SaveMonitor(output);
+        return true;
+    });
+
+    void ICommandTarget.OpenLog() => OnUi(() =>
+    {
+        _log.Open();
+        return true;
+    });
+
+    void ICommandTarget.Quit()
+    {
+        _log.Write("a Central do Celular pediu para sair");
+        PostToUi(ExitThread);
+    }
     protected override void ExitThreadCore()
     {
         // Ao sair, a sessão descarta o vídeo e o monitor virtual sai do desktop: espera por isso. 6 s cobre o limite do
         // descarte dos feeds na sessão (5 s, com o FFmpeg tendo até 3 s para sair) mais o BYE (0,5 s).
         _closing = true;
+        try
+        {
+            _commands.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+        }
+        catch (AggregateException e)
+        {
+            _log.Write($"ao sair: canal de comandos não fechou: {e.GetBaseException().Message}");
+        }
         _cts.Cancel();
         try
         {

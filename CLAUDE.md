@@ -45,6 +45,7 @@ App de iPhone que (1) vira **segunda tela do PC Windows via cabo USB** e (2) tem
 - `windows/src/TelaDois.Core/Display/` — monitor virtual (`VirtualDisplay`, `Win32DisplayApi`, `DriverPipe`, `ScheduledTaskSwitch`), `MonitorMode` (liga/desliga), `KeyboardLayout`
 - `web/app/` — painel do Android (Etapa 7a): `index.html`, `styles.css`, `sw.js`, `manifest.webmanifest`, `js/` (`clock`, `weather`, `battery`, `dim`, `music`, `format`, `main`), fonte e ícones; `web/tests/` (unit + e2e com PC de mentira `fake-pc.js`), `web/serve.mjs`
 - `windows/src/TelaDois.Core/Media/` (`MediaState`, `MediaHub`), `Panel/` (`PanelProtocol`, `PanelServer` em `localhost:7101`) e `Android/` (`AdbLocator`, `AdbServerClient`, `AdbRunner`, `AdbBridge`, `AndroidStatus`); `TelaDois.Tray/WindowsMediaSource.cs` lê a mídia do Windows (GSMTC)
+- `windows/src/TelaDois.Core/Commands/`: canal de comandos da Central do Celular: `CommandProtocol` (uma linha JSON por pedido e por resposta: `estado`, `monitor`, `telaPreta`, `monitores`, `escolherMonitor`, `abrirRegistro`, `sair`) e `CommandServer` (named pipe `\\.\pipe\TelaDois.Comandos`, só para o usuário atual); `TrayOptions` lê o `--sem-icone`
 - `docs/` — especificação, planos, design, `INSTALACAO.md`
 - `builds/` — (ignorado pelo git) `.ipa` entregue ao usuário
 

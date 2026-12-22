@@ -119,4 +119,8 @@ public static unsafe class DisplayCatalog
 
     private static void Release(IntPtr obj) =>
         ((delegate* unmanaged[Stdcall]<IntPtr, uint>)(*(void***)obj)[ReleaseSlot])(obj);
+
+    /// <summary>Texto do monitor no menu da bandeja e no canal da Central: "DISPLAY1 · 1920×1080 (principal)".</summary>
+    public static string Label(DisplayOutput output) =>
+        $"{output.DeviceName.Replace(@"\\.\", "")} · {output.Width}×{output.Height}{(output.IsPrimary ? " (principal)" : "")}";
 }

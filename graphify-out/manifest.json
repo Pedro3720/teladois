@@ -300,10 +300,10 @@
     "semantic_hash": "7ed99ce524cd4713c700ffa0b4cab47e"
   },
   "windows/src/TelaDois.Tray/Program.cs": {
-    "mtime": 1793361333.7533288,
-    "seen": 1793362778.5429878,
-    "ast_hash": "8a6aee69772cd08603625695a51d43eb",
-    "semantic_hash": "8a6aee69772cd08603625695a51d43eb"
+    "mtime": 1797897677.197038,
+    "seen": 1797898035.8287168,
+    "ast_hash": "83b09f5da0caec23e47d4a3722089844",
+    "semantic_hash": ""
   },
   "windows/src/TelaDois.Tray/TelaDois.Tray.csproj": {
     "mtime": 1797820523.4632285,
@@ -312,9 +312,9 @@
     "semantic_hash": ""
   },
   "windows/src/TelaDois.Tray/TrayContext.cs": {
-    "mtime": 1797866341.2115078,
-    "seen": 1797866941.4474566,
-    "ast_hash": "67967a3ae8ed607b299b5b32b7645d74",
+    "mtime": 1797897942.8527308,
+    "seen": 1797898035.8287194,
+    "ast_hash": "27a3c71953e6f548f9192c9844b2902c",
     "semantic_hash": ""
   },
   "windows/tests/TelaDois.Core.Tests/Fakes/FakePhone.cs": {
@@ -414,15 +414,15 @@
     "semantic_hash": "b1858307de87f9f32b82c0b6de7a1756"
   },
   "CLAUDE.md": {
-    "mtime": 1797866918.6724312,
-    "seen": 1797866941.4475536,
-    "ast_hash": "56f3e4647a009de2b0948c3944aa9c14",
+    "mtime": 1797898022.1262767,
+    "seen": 1797898035.8288202,
+    "ast_hash": "f924ada414af508b47b8d3be9fb8bcd5",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797866918.6714282,
-    "seen": 1797866941.4475548,
-    "ast_hash": "9bac9f7f8981bc7b28c0f02862672185",
+    "mtime": 1797898022.1262767,
+    "seen": 1797898035.8288217,
+    "ast_hash": "626cab8e8a1d1bf95e588bf35460064b",
     "semantic_hash": ""
   },
   "docs/INSTALACAO.md": {
@@ -480,9 +480,9 @@
     "semantic_hash": ""
   },
   "windows/src/TelaDois.Core/Video/DisplayCatalog.cs": {
-    "mtime": 1793361387.9020305,
-    "seen": 1793362778.5429604,
-    "ast_hash": "6d6f5f81bb7b02b228030c98eb794598",
+    "mtime": 1797897942.824958,
+    "seen": 1797898035.8286924,
+    "ast_hash": "544d75cb85271a394205fd7849fd2883",
     "semantic_hash": ""
   },
   "windows/src/TelaDois.Core/Video/EncoderProbe.cs": {
@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "windows/tests/TelaDois.Core.Tests/Video/DisplayCatalogTests.cs": {
-    "mtime": 1793361387.9073014,
-    "seen": 1793362778.543036,
-    "ast_hash": "caf2b1fb0e6e71837a043b31674d7a82",
+    "mtime": 1797897938.6266677,
+    "seen": 1797898035.8287752,
+    "ast_hash": "9f0843bfd9a06bcce317df67a9de3345",
     "semantic_hash": ""
   },
   "windows/tests/TelaDois.Core.Tests/Video/EncoderProbeTests.cs": {
@@ -1110,9 +1110,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/web-test.yml": {
-    "mtime": 1797820224.9693527,
-    "seen": 1797866941.4472566,
-    "ast_hash": "ac59ddeed6715c11a1cbdc7310e13694",
+    "mtime": 1797867009.673271,
+    "seen": 1797898035.8285143,
+    "ast_hash": "e4133781df5822d79420ea60c6bbaa7a",
     "semantic_hash": ""
   },
   "prototype/styles.css": {
@@ -1176,9 +1176,9 @@
     "semantic_hash": ""
   },
   "web/package.json": {
-    "mtime": 1797819956.9629104,
-    "seen": 1797866941.4473546,
-    "ast_hash": "196a09774ce8f38c145bd73da1b88de6",
+    "mtime": 1797867009.7188704,
+    "seen": 1797898035.8286026,
+    "ast_hash": "a83bc6334d7041dea2a4aa15238b933f",
     "semantic_hash": ""
   },
   "web/playwright.config.js": {
@@ -1353,6 +1353,48 @@
     "mtime": 1797820089.121339,
     "seen": 1797866941.4475777,
     "ast_hash": "9eb223bfa60b5789996f1adf9116548e",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Commands/CommandProtocol.cs": {
+    "mtime": 1797897773.7466831,
+    "seen": 1797898035.828646,
+    "ast_hash": "bb8d7c5bc8ea6ba14dd12a0e0f388c2f",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/Commands/CommandServer.cs": {
+    "mtime": 1797897851.286303,
+    "seen": 1797898035.8286476,
+    "ast_hash": "424bcef366a106ce8ca1f4c223d75205",
+    "semantic_hash": ""
+  },
+  "windows/src/TelaDois.Core/TrayOptions.cs": {
+    "mtime": 1797897677.1325333,
+    "seen": 1797898035.8286815,
+    "ast_hash": "30a66752b6b953d559b1df5adc5bb859",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Commands/CommandProtocolTests.cs": {
+    "mtime": 1797897770.4577527,
+    "seen": 1797898035.8287277,
+    "ast_hash": "5302135a86b2c68d32c991b2b166d390",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Commands/CommandServerTests.cs": {
+    "mtime": 1797897833.4163258,
+    "seen": 1797898035.8287292,
+    "ast_hash": "149807538a3c7d38c32ed083e96d058f",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/Fakes/FakeCommandTarget.cs": {
+    "mtime": 1797897758.6436746,
+    "seen": 1797898035.8287451,
+    "ast_hash": "45201670539d64c57a317352962b1bbc",
+    "semantic_hash": ""
+  },
+  "windows/tests/TelaDois.Core.Tests/TrayOptionsTests.cs": {
+    "mtime": 1797897664.8336625,
+    "seen": 1797898035.8287685,
+    "ast_hash": "8b2e61f2c2d1f4c358564ed16a5d64a3",
     "semantic_hash": ""
   }
 }

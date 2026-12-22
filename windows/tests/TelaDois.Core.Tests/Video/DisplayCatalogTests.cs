@@ -47,4 +47,11 @@ public class DisplayCatalogTests
         });
         Assert.Equal(outputs.Count, outputs.Select(o => o.OutputIndex).Distinct().Count());
     }
+
+    [Fact]
+    public void LabelShowsNameSizeAndPrimary()
+    {
+        Assert.Equal("DISPLAY2 · 1920×1080 (principal)", DisplayCatalog.Label(Main));
+        Assert.Equal("DISPLAY1 · 1366×768", DisplayCatalog.Label(Side));
+    }
 }

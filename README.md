@@ -55,3 +55,10 @@ Conecte o iPhone pelo cabo, abra o app **TelaDois** nele e use o atalho **Win+Sh
 - Guia completo de instalação: [docs/INSTALACAO.md](docs/INSTALACAO.md)
 - Especificação: [docs/superpowers/specs/2026-10-16-iphone-segunda-tela-descanso-design.md](docs/superpowers/specs/2026-10-16-iphone-segunda-tela-descanso-design.md)
 - Montar o instalador do Windows localmente: `powershell -ExecutionPolicy Bypass -File installer\montar.ps1 -Version 0.6.0` (precisa do .NET 10 SDK e do Inno Setup 6). O GitHub Actions faz o mesmo a cada envio e publica a versão numa tag `v*`.
+
+## Aberto pela Central do Celular
+
+A Central do Celular (outro app do PC) pode abrir o TelaDois por dentro dela: `TelaDois.exe --sem-icone` funciona
+igual, só que sem o ícone na bandeja. A Central conversa com ele pelo named pipe `\\.\pipe\TelaDois.Comandos`, que só
+aceita o usuário que abriu o TelaDois: uma linha JSON por pedido (`{"cmd":"estado"}`) e uma por resposta. Os comandos
+ficam em `windows/src/TelaDois.Core/Commands/CommandProtocol.cs`.
