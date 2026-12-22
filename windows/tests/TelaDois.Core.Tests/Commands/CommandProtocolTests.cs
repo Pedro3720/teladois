@@ -140,6 +140,14 @@ public class CommandProtocolTests
     }
 
     [Fact]
+    public void Abrir_painel_do_celular_responde_ok()
+    {
+        Assert.True(Ask("""{"cmd":"abrirPainelDoCelular"}""", out var quit).GetProperty("ok").GetBoolean());
+        Assert.False(quit);
+        Assert.Equal(["painel do celular"], _target.Calls);
+    }
+
+    [Fact]
     public void Sair_responde_ok_e_pede_para_fechar_depois()
     {
         Assert.True(Ask("""{"cmd":"sair"}""", out var quit).GetProperty("ok").GetBoolean());

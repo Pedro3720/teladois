@@ -2,6 +2,7 @@ using System.Net;
 using TelaDois.Core;
 using TelaDois.Core.Android;
 using TelaDois.Core.Commands;
+using TelaDois.Core.Day;
 using TelaDois.Core.Display;
 using TelaDois.Core.Link;
 using TelaDois.Core.Media;
@@ -42,6 +43,11 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
 
     /// <summary>Completa quando o monitor que sobrou de antes já foi desativado: só então alguém pode ligar um novo.</summary>
     private readonly Task _cleaned;
+    /// <summary>O dia do Zênite, para a página Meu dia do painel.</summary>
+    private readonly DayHub _day;
+    private readonly ZeniteClient _zenite = new();
+    private readonly Task _dayRunning;
+    private DayWindow? _dayWindow;
     private PanelServer? _panel;
     private WindowsMediaSource? _media;
     private readonly CommandServer _commands;
@@ -78,6 +84,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         monitors.DropDownItems.Add("(carregando)");
         monitors.DropDownOpening += (_, _) => FillMonitors(monitors);
         menu.Items.Add(monitors);
+        menu.Items.Add("Painel do celular...", null, (_, _) => ShowDayWindow());
         menu.Items.Add("Abrir registro", null, (_, _) => _log.Open());
         menu.Items.Add("Sair", null, (_, _) => ExitThread());
         _icon = new NotifyIcon
@@ -177,6 +184,8 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
             await _cleaned;
             await service.RunAsync(_cts.Token);
         });
+        _day = new DayHub(_zenite, new DpapiZeniteStore(_log.Write), _log.Write);
+        _dayRunning = Task.Run(() => _day.RunAsync(_cts.Token));
         _android = Task.Run(() => RunAndroidAsync(_cts.Token));
         _commands = new CommandServer(CommandServer.DefaultName, this, _log.Write);
         try
@@ -237,7 +246,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         {
             _media = await WindowsMediaSource.CreateAsync(_log.Write);
             var hub = new MediaHub(_media, _log.Write);
-            _panel = new PanelServer(PanelServer.DefaultPort, Path.Combine(AppContext.BaseDirectory, "web"), hub, _log.Write);
+            _panel = new PanelServer(PanelServer.DefaultPort, Path.Combine(AppContext.BaseDirectory, "web"), hub, _log.Write, day: _day);
             _panel.Start();
             _log.Write($"painel do Android em http://localhost:{PanelServer.DefaultPort}/");
             return true;
@@ -618,6 +627,19 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         return true;
     });
 
+    /// <summary>Posta e volta: o canal da Central responde na hora.</summary>
+    void ICommandTarget.OpenDayWindow() => PostToUi(ShowDayWindow);
+
+    private void ShowDayWindow()
+    {
+        if (_dayWindow is null || _dayWindow.IsDisposed)
+        {
+            _dayWindow = new DayWindow(_day);
+            _dayWindow.Show();
+        }
+        _dayWindow.Activate();
+    }
+
     void ICommandTarget.OpenLog() => OnUi(() =>
     {
         _log.Open();
@@ -661,6 +683,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         catch (AggregateException)
         {
         }
+        _dayRunning.Wait(TimeSpan.FromSeconds(2)); // nunca lança: o cancelamento encerra o laço
         try
         {
             _panel?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
@@ -669,6 +692,8 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         {
             _log.Write($"ao sair: painel do Android não fechou: {e.GetBaseException().Message}");
         }
+        _dayWindow?.Dispose();
+        _zenite.Dispose();
         _media?.Dispose();
         DetachLeftover("ao sair");
         PowerOffOnExit();

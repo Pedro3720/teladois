@@ -39,6 +39,9 @@ public interface ICommandTarget
 
     void OpenLog();
 
+    /// <summary>Abre a janela que conecta o Zênite, para a página Meu dia.</summary>
+    void OpenDayWindow();
+
     /// <summary>Fecha o TelaDois; chamado pelo servidor depois de mandar a resposta do <c>sair</c>.</summary>
     void Quit();
 }
@@ -90,6 +93,7 @@ public static class CommandProtocol
                     : InvalidReply,
                 "instalarApp" => WithId(request, target.InstallApp, PhoneNotFound, target),
                 "abrirRegistro" => Ok(target.OpenLog),
+                "abrirPainelDoCelular" => Ok(target.OpenDayWindow),
                 "sair" => new CommandReply(OkJson(), Quit: true),
                 _ => Reply(Error(Unknown)),
             };

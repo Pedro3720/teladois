@@ -96,5 +96,7 @@ internal sealed class FakeCommandTarget : ICommandTarget
 
     public void OpenLog() => Add("registro");
 
+    public void OpenDayWindow() => Add("painel do celular");
+
     public void Quit() => Add("sair");
 }
