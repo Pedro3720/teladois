@@ -43,7 +43,7 @@ internal sealed class TrayContext : ApplicationContext
     private int _scaleWarned;
     private int _modesWarned;
 
-    public TrayContext()
+    public TrayContext(TrayOptions options)
     {
         _virtualDisplay = new VirtualDisplay(Win32DisplayApi.ForVirtualMonitor(), new DriverPipe(),
             new ScheduledTaskSwitch(new SystemProcessRunner(), _log.Write), _log.Write);
@@ -68,9 +68,9 @@ internal sealed class TrayContext : ApplicationContext
             Icon = AppIcon.ForTray(),
             Text = "TelaDois: iniciando",
             ContextMenuStrip = menu,
-            Visible = true,
+            Visible = options.ShowIcon,
         };
-        _log.Write($"TelaDois {Application.ProductVersion} iniciado");
+        _log.Write($"TelaDois {Application.ProductVersion} iniciado{(options.ShowIcon ? "" : " sem ícone (aberto pela Central do Celular)")}");
         DetachLeftover("ao abrir");
 
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
