@@ -51,6 +51,24 @@ public class AdbBridgeTests
     }
 
     [Fact]
+    public async Task Avisa_a_lista_inteira_a_cada_mudanca_e_vazia_quando_o_servidor_cai()
+    {
+        await using var server = new FakeAdbServer();
+        var lists = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var bridge = new AdbBridge(new FakeAdbRunner(), new AdbServerClient(server.Endpoint), 7101, _ => { }, (_, _) =>
+        {
+            cts.Cancel();
+            return Task.CompletedTask;
+        });
+        bridge.DevicesChanged += list => lists.Enqueue(string.Join(',', list.Select(d => d.Serial)));
+        server.Push(A54 + "SERIAL0A12\tdevice model:SM_A125M\n");
+        server.Push(null);
+        await bridge.RunAsync(cts.Token);
+        Assert.Equal(["SERIAL0A54,SERIAL0A12", ""], lists);
+    }
+
+    [Fact]
     public async Task Celular_que_volta_ganha_reverse_de_novo()
     {
         await using var server = new FakeAdbServer();

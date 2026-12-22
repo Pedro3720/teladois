@@ -5,7 +5,7 @@ namespace TelaDois.Core.Android;
 
 public interface IAdbRunner
 {
-    /// <summary>Código de saída do adb, ou -1 se não abriu ou passou de 15 s.</summary>
+    /// <summary>Código de saída do adb, ou -1 se não abriu ou passou do limite.</summary>
     Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct);
 }
 
@@ -13,9 +13,9 @@ public interface IAdbRunner
 /// Roda o adb sem redirecionar nada: o <c>adb start-server</c> deixa o servidor rodando com as saídas herdadas, então
 /// esperar por elas travaria. Estourando o tempo, só para de esperar (matar a árvore derrubaria o servidor do ADB).
 /// </summary>
-public sealed class SystemAdbRunner(string adbPath) : IAdbRunner
+public sealed class SystemAdbRunner(string adbPath, TimeSpan? limit = null) : IAdbRunner
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(15);
+    private readonly TimeSpan _limit = limit ?? TimeSpan.FromSeconds(15);
 
     public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
@@ -31,9 +31,9 @@ public sealed class SystemAdbRunner(string adbPath) : IAdbRunner
             {
                 return -1;
             }
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(Limit);
-            await process.WaitForExitAsync(limit.Token);
+            using var waiting = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            waiting.CancelAfter(_limit);
+            await process.WaitForExitAsync(waiting.Token);
             return process.ExitCode;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)

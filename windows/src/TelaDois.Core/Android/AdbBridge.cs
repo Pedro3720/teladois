@@ -32,6 +32,9 @@ public sealed class AdbBridge
     /// <summary>Chega na thread da ponte.</summary>
     public event Action<AndroidStatus>? StatusChanged;
 
+    /// <summary>A lista inteira a cada mudança, vazia quando o servidor do adb cai. Chega na thread da ponte: quem assina não pode demorar.</summary>
+    public event Action<IReadOnlyList<AdbDevice>>? DevicesChanged;
+
     /// <summary>Roda até cancelar. Nunca lança por falha do adb.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
@@ -55,6 +58,7 @@ public sealed class AdbBridge
             {
                 _log($"adb: servidor indisponível ({e.Message}); iniciando");
                 _reversed.Clear();
+                DevicesChanged?.Invoke([]);
                 Set(new AndroidStatus(AndroidLinkKind.Waiting));
                 await _runner.RunAsync(["start-server"], ct);
                 var wait = RetryDelays[Math.Min(_failures++, RetryDelays.Length - 1)];
@@ -73,6 +77,7 @@ public sealed class AdbBridge
     private async Task OnDevicesAsync(IReadOnlyList<AdbDevice> devices, CancellationToken ct)
     {
         _failures = 0;
+        DevicesChanged?.Invoke(devices);
         _reversed.IntersectWith(devices.Where(d => d.State == AdbDeviceState.Device).Select(d => d.Serial));
         var status = new AndroidStatus(AndroidLinkKind.NoDevice);
         void Consider(AndroidStatus candidate)

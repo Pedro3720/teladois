@@ -86,6 +86,14 @@ public sealed class AdbServerClient(IPEndPoint endpoint)
         }
     }
 
+    /// <summary>Roda um comando no celular e devolve tudo que ele escreveu. Não há código de saída: confira o texto.</summary>
+    public async Task<string> ShellAsync(string serial, string command, CancellationToken ct)
+    {
+        await using var stream = await OpenServiceAsync(serial, $"shell:{command}", ct);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return await reader.ReadToEndAsync(ct);
+    }
+
     internal static byte[] Request(string command) => Encoding.ASCII.GetBytes($"{command.Length:X4}{command}");
 
     internal static IReadOnlyList<AdbDevice> Parse(string payload)
