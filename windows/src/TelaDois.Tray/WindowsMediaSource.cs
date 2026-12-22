@@ -64,7 +64,8 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
             }
             else
             {
-                var playback = session.GetPlaybackInfo().PlaybackStatus switch
+                var info = session.GetPlaybackInfo();
+                var playback = info.PlaybackStatus switch
                 {
                     GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing => MediaPlayback.Playing,
                     GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused => MediaPlayback.Paused,
@@ -92,7 +93,8 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
                         timeline.Position - timeline.StartTime,
                         timeline.EndTime - timeline.StartTime,
                         timeline.LastUpdatedTime,
-                        cover);
+                        cover,
+                        CanSeek: info.Controls.IsPlaybackPositionEnabled && timeline.EndTime > timeline.StartTime);
                 }
             }
             _current = state;
@@ -141,12 +143,33 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
             MediaCommand.Toggle => await session.TryTogglePlayPauseAsync(),
             MediaCommand.Next => await session.TrySkipNextAsync(),
             MediaCommand.Previous => await session.TrySkipPreviousAsync(),
+            MediaCommand.Back15 => await SeekAsync(session, -MediaSeek.Step),
+            MediaCommand.Forward15 => await SeekAsync(session, MediaSeek.Step),
             _ => false,
         };
         if (!ok)
         {
             _log($"mídia: o app recusou o comando {command}");
         }
+    }
+
+    private async Task<bool> SeekAsync(GlobalSystemMediaTransportControlsSession session, TimeSpan delta)
+    {
+        var state = _current;
+        if (!state.CanSeek)
+        {
+            return false;
+        }
+        var now = DateTimeOffset.UtcNow;
+        var target = MediaSeek.Target(state, delta, now);
+        if (!await session.TryChangePlaybackPositionAsync((session.GetTimelineProperties().StartTime + target).Ticks))
+        {
+            return false;
+        }
+        // O Windows avisa a posição nova com atraso: sem isto, dois toques rápidos pulariam 15 s em vez de 30.
+        _current = state with { Position = target, PositionAt = now };
+        Changed?.Invoke(_current);
+        return true;
     }
 
     public void Dispose()

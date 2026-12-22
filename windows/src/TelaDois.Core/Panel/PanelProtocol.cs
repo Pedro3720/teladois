@@ -39,12 +39,13 @@ public static class PanelProtocol
             ["app"] = state.App,
             ["positionMs"] = (long)position.TotalMilliseconds,
             ["durationMs"] = (long)state.Duration.TotalMilliseconds,
+            ["canSeek"] = state.CanSeek,
             ["coverId"] = coverId,
             ["sentAt"] = now.ToUnixTimeMilliseconds(),
         }.ToJsonString();
     }
 
-    /// <summary>Só aceita <c>{"type":"cmd","action":"toggle|next|prev"}</c>; o resto vira <c>null</c>.</summary>
+    /// <summary>Só aceita <c>{"type":"cmd","action":"toggle|next|prev|back15|forward15"}</c>; o resto vira <c>null</c>.</summary>
     public static MediaCommand? ParseCommand(string json)
     {
         try
@@ -62,6 +63,8 @@ public static class PanelProtocol
                 "toggle" => MediaCommand.Toggle,
                 "next" => MediaCommand.Next,
                 "prev" => MediaCommand.Previous,
+                "back15" => MediaCommand.Back15,
+                "forward15" => MediaCommand.Forward15,
                 _ => null,
             };
         }

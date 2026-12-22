@@ -12,11 +12,14 @@ public enum MediaCommand
     Toggle,
     Next,
     Previous,
+    Back15,
+    Forward15,
 }
 
 /// <summary>
 /// O que está tocando no PC. <see cref="Position"/> vale no instante <see cref="PositionAt"/>; tocando, a posição
 /// atual é <c>Position + (agora - PositionAt)</c>. <see cref="Cover"/> são os bytes da imagem como vieram do Windows.
+/// <see cref="CanSeek"/> diz se o tocador aceita mudar a posição.
 /// </summary>
 public sealed record MediaState(
     MediaPlayback Playback,
@@ -26,7 +29,8 @@ public sealed record MediaState(
     TimeSpan Position,
     TimeSpan Duration,
     DateTimeOffset PositionAt,
-    byte[]? Cover)
+    byte[]? Cover,
+    bool CanSeek = false)
 {
     public static readonly MediaState None = new(MediaPlayback.None, "", "", "", TimeSpan.Zero, TimeSpan.Zero, DateTimeOffset.MinValue, null);
 }

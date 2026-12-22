@@ -62,10 +62,22 @@ public class PanelProtocolTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Media_diz_se_o_tocador_aceita_mudar_a_posicao(bool canSeek)
+    {
+        var state = Playing(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(214)) with { CanSeek = canSeek };
+        using var doc = JsonDocument.Parse(PanelProtocol.Media(state, "", T0));
+        Assert.Equal(canSeek, doc.RootElement.GetProperty("canSeek").GetBoolean());
+    }
+
+    [Theory]
     [InlineData("""{"type":"cmd","action":"toggle"}""", MediaCommand.Toggle)]
     [InlineData("""{"type":"cmd","action":"next"}""", MediaCommand.Next)]
     [InlineData("""{"type":"cmd","action":"prev"}""", MediaCommand.Previous)]
-    public void ParseCommand_aceita_as_tres_acoes(string json, MediaCommand expected) =>
+    [InlineData("""{"type":"cmd","action":"back15"}""", MediaCommand.Back15)]
+    [InlineData("""{"type":"cmd","action":"forward15"}""", MediaCommand.Forward15)]
+    public void ParseCommand_aceita_as_acoes_conhecidas(string json, MediaCommand expected) =>
         Assert.Equal(expected, PanelProtocol.ParseCommand(json));
 
     [Theory]
