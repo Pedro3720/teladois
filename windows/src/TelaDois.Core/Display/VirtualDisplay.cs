@@ -301,7 +301,7 @@ public sealed class VirtualDisplay(IDisplayApi api, IDriverPipe pipe, IDeviceSwi
 
     // Nome exato (medido no driver 25.7.23: "Virtual Display Driver"; os físicos aqui são "Intel(R) UHD Graphics"):
     // um adaptador que só contém o nome, como o de outro driver virtual, nunca é tocado.
-    private static bool IsVirtual(DisplayDeviceInfo device) =>
+    internal static bool IsVirtual(DisplayDeviceInfo device) =>
         string.Equals(device.Description, AdapterName, StringComparison.OrdinalIgnoreCase);
 
     private static void Check(int code, string action)
