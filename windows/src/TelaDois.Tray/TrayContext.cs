@@ -9,6 +9,7 @@ using TelaDois.Core.Media;
 using TelaDois.Core.Panel;
 using TelaDois.Core.Usbmux;
 using TelaDois.Core.Video;
+using TelaDois.Core.Video.Podcast;
 
 namespace TelaDois.Tray;
 
@@ -48,6 +49,12 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
     private readonly ZeniteClient _zenite = new();
     private readonly Task _dayRunning;
     private DayWindow? _dayWindow;
+
+    /// <summary>O vídeo do podcast, para a página Música; null até o painel abrir.</summary>
+    private volatile VideoHub? _podcast;
+    private Task _podcastRunning = Task.CompletedTask;
+    private readonly YouTubeClient _youTube = new();
+    private readonly VideoSettings _podcastSettings;
     private PanelServer? _panel;
     private WindowsMediaSource? _media;
     private readonly CommandServer _commands;
@@ -184,6 +191,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
             await _cleaned;
             await service.RunAsync(_cts.Token);
         });
+        _podcastSettings = new VideoSettings(_settings, () => SaveSettings("a opção do vídeo"), _log.Write);
         _day = new DayHub(_zenite, new DpapiZeniteStore(_log.Write), _log.Write);
         _dayRunning = Task.Run(() => _day.RunAsync(_cts.Token));
         _android = Task.Run(() => RunAndroidAsync(_cts.Token));
@@ -246,8 +254,12 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         {
             _media = await WindowsMediaSource.CreateAsync(_log.Write);
             var hub = new MediaHub(_media, _log.Write);
-            _panel = new PanelServer(PanelServer.DefaultPort, Path.Combine(AppContext.BaseDirectory, "web"), hub, _log.Write, day: _day);
+            var memory = new VideoMemory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TelaDois", "videos.json"), _log.Write);
+            var podcast = new VideoHub(hub, _youTube, _podcastSettings, memory, _log.Write);
+            _panel = new PanelServer(PanelServer.DefaultPort, Path.Combine(AppContext.BaseDirectory, "web"), hub, _log.Write, day: _day, video: podcast);
             _panel.Start();
+            _podcast = podcast;
+            _podcastRunning = Task.Run(() => podcast.RunAsync(_cts.Token));
             _log.Write($"painel do Android em http://localhost:{PanelServer.DefaultPort}/");
             return true;
         }
@@ -634,7 +646,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
     {
         if (_dayWindow is null || _dayWindow.IsDisposed)
         {
-            _dayWindow = new DayWindow(_day);
+            _dayWindow = new DayWindow(_day, _podcastSettings, _youTube, () => _podcast);
             _dayWindow.Show();
         }
         // Aberta pela Central, que tem o foco: o Windows pode negar o Activate, e isto ao menos a põe na frente.
@@ -687,7 +699,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         catch (AggregateException)
         {
         }
-        _dayRunning.Wait(TimeSpan.FromSeconds(2)); // nunca lança: o cancelamento encerra o laço
+        Task.WaitAll([_dayRunning, _podcastRunning], TimeSpan.FromSeconds(2)); // nunca lançam: o cancelamento encerra os laços
         try
         {
             _panel?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
@@ -698,6 +710,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         }
         _dayWindow?.Dispose();
         _zenite.Dispose();
+        _youTube.Dispose();
         _media?.Dispose();
         DetachLeftover("ao sair");
         PowerOffOnExit();

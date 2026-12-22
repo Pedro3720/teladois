@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using TelaDois.Core.Day;
 
 namespace TelaDois.Tray;
@@ -7,16 +6,13 @@ namespace TelaDois.Tray;
 /// <summary>O código do Zênite em %LOCALAPPDATA%\TelaDois\zenite.bin, cifrado para esta conta do Windows.</summary>
 internal sealed class DpapiZeniteStore(Action<string> log) : IZeniteStore
 {
-    private static readonly byte[] Purpose = "TelaDois.Zenite"u8.ToArray();
-    private static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TelaDois", "zenite.bin");
+    private readonly DpapiFile _file = new("zenite.bin", "TelaDois.Zenite");
 
     public ZeniteLink? Load()
     {
         try
         {
-            return File.Exists(FilePath)
-                ? ZeniteLink.Parse(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(FilePath), Purpose, DataProtectionScope.CurrentUser)))
-                : null;
+            return ZeniteLink.Parse(_file.Read());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
         {
@@ -25,11 +21,7 @@ internal sealed class DpapiZeniteStore(Action<string> log) : IZeniteStore
         }
     }
 
-    public void Save(ZeniteLink link)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllBytes(FilePath, ProtectedData.Protect(Encoding.UTF8.GetBytes(link.ToCode()), Purpose, DataProtectionScope.CurrentUser));
-    }
+    public void Save(ZeniteLink link) => _file.Write(link.ToCode());
 
-    public void Clear() => File.Delete(FilePath);
+    public void Clear() => _file.Delete();
 }

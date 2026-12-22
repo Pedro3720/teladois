@@ -13,6 +13,9 @@ internal sealed class TraySettings
     /// <summary>Serial do Android escolhido como segunda tela; vazio = nenhum. Fica só neste PC.</summary>
     public string? SecondScreenPhone { get; set; }
 
+    /// <summary>Procurar no YouTube o vídeo do podcast que está tocando (envia o título ao Google).</summary>
+    public bool PodcastVideo { get; set; }
+
     private static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TelaDois", "settings.json");
 
     public static TraySettings Load()
