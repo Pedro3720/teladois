@@ -194,14 +194,15 @@ public sealed class PanelServer : IAsyncDisposable
         using var sendGate = new SemaphoreSlim(1, 1);
         var ct = _cts.Token;
 
-        async Task SendAsync(string text)
+        // O texto é montado já na vez de enviar: assim o último a sair é sempre o estado mais novo.
+        async Task SendAsync(Func<string> text)
         {
             await sendGate.WaitAsync(ct);
             try
             {
                 if (socket.State == WebSocketState.Open)
                 {
-                    await socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, ct);
+                    await socket.SendAsync(Encoding.UTF8.GetBytes(text()), WebSocketMessageType.Text, true, ct);
                 }
             }
             finally
@@ -216,12 +217,12 @@ public sealed class PanelServer : IAsyncDisposable
             return PanelProtocol.Media(state, coverId, _time.GetUtcNow());
         }
 
-        void SendLater(string text) =>
+        void SendLater(Func<string> text) =>
             _ = SendAsync(text).ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
 
-        void OnChanged() => SendLater(Current());
+        void OnChanged() => SendLater(Current);
 
-        void OnDayChanged() => SendLater(PanelProtocol.Day(_day!.Snapshot()));
+        void OnDayChanged() => SendLater(() => PanelProtocol.Day(_day!.Snapshot()));
 
         var refresh = new PeriodicTimer(RefreshWhilePlaying, _time);
         var refreshing = Task.Run(async () =>
@@ -232,7 +233,7 @@ public sealed class PanelServer : IAsyncDisposable
                 {
                     if (_media.Snapshot().State.Playback == MediaPlayback.Playing)
                     {
-                        await SendAsync(Current());
+                        await SendAsync(Current);
                     }
                 }
             }
@@ -249,11 +250,11 @@ public sealed class PanelServer : IAsyncDisposable
         _log("painel: celular conectado");
         try
         {
-            await SendAsync(PanelProtocol.Hello());
-            await SendAsync(Current());
+            await SendAsync(PanelProtocol.Hello);
+            await SendAsync(Current);
             if (_day is not null)
             {
-                await SendAsync(PanelProtocol.Day(_day.Snapshot()));
+                await SendAsync(() => PanelProtocol.Day(_day.Snapshot()));
                 _day.RequestRefresh();
             }
             var buffer = new byte[4096];

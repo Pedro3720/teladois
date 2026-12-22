@@ -47,7 +47,7 @@ internal sealed class DayWindow : Form
         {
             await _hub.DisconnectAsync(_cts.Token);
             return null;
-        });
+        }, "Não deu para apagar o código deste PC. Tente de novo.");
         _hub.Changed += OnChanged;
         ShowState();
     }
@@ -66,10 +66,10 @@ internal sealed class DayWindow : Form
             default:
                 return "O Zênite não respondeu. Confira a internet e tente de novo.";
         }
-    });
+    }, "Não deu para guardar o código neste PC.");
 
     /// <summary>Desliga os botões durante a ação e mostra o erro que ela devolver; sem erro, mostra a situação.</summary>
-    private async Task RunAsync(Func<Task<string?>> action)
+    private async Task RunAsync(Func<Task<string?>> action, string diskError)
     {
         _connect.Enabled = _disconnect.Enabled = false;
         _status.Text = "Um momento...";
@@ -84,7 +84,7 @@ internal sealed class DayWindow : Form
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            error = "Não deu para guardar o código neste PC.";
+            error = diskError;
         }
         if (IsDisposed)
         {

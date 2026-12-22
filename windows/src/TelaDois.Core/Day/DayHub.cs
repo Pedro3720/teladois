@@ -6,6 +6,8 @@ public interface IZeniteStore
 {
     ZeniteLink? Load();
     void Save(ZeniteLink link);
+
+    /// <summary>Lança se o código continuar guardado.</summary>
     void Clear();
 }
 
@@ -15,6 +17,8 @@ public enum ConnectResult { Ok, Invalid, Revoked, Unavailable }
 public sealed class DayHub
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+    /// <summary>Espera quando o Zênite ainda responde com outro dia (relógio do PC adiantado, na virada).</summary>
+    public static readonly TimeSpan OtherDayRetry = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan MinGap = TimeSpan.FromSeconds(30);
 
     private readonly IDaySource _source;
@@ -90,11 +94,13 @@ public sealed class DayHub
         }
     }
 
+    /// <summary>Se o código não puder ser apagado, lança e a conexão continua: senão ela voltaria sozinha ao reabrir.</summary>
     public async Task DisconnectAsync(CancellationToken ct)
     {
         await _busy.WaitAsync(ct);
         try
         {
+            _store.Clear();
             Forget("Zênite: desconectado");
         }
         finally
@@ -123,6 +129,14 @@ public sealed class DayHub
                     Publish(new DaySnapshot(DayKind.Ready, reply.Day, _time.GetUtcNow()), "Zênite: conectado");
                     break;
                 case ZeniteOutcome.Revoked:
+                    try
+                    {
+                        _store.Clear();
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        _log($"Zênite: não deu para apagar o código cancelado ({e.GetType().Name})");
+                    }
                     Forget("Zênite: o código foi cancelado ou trocado");
                     break;
                 default:
@@ -140,7 +154,6 @@ public sealed class DayHub
     private void Forget(string line)
     {
         _link = null;
-        _store.Clear();
         Publish(new DaySnapshot(DayKind.NotConnected, null, null), line);
     }
 
@@ -174,7 +187,8 @@ public sealed class DayHub
                 await RefreshAsync(ct);
                 var now = _time.GetLocalNow();
                 var midnight = now.Date.AddDays(1) - now.DateTime + TimeSpan.FromSeconds(2);
-                await Task.WhenAny(wake.Task, Task.Delay(midnight < Interval ? midnight : Interval, _time, ct));
+                var wait = Snapshot().Kind == DayKind.Loading ? OtherDayRetry : midnight < Interval ? midnight : Interval;
+                await Task.WhenAny(wake.Task, Task.Delay(wait, _time, ct));
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {

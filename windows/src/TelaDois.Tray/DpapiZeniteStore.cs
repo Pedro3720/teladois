@@ -31,15 +31,5 @@ internal sealed class DpapiZeniteStore(Action<string> log) : IZeniteStore
         File.WriteAllBytes(FilePath, ProtectedData.Protect(Encoding.UTF8.GetBytes(link.ToCode()), Purpose, DataProtectionScope.CurrentUser));
     }
 
-    public void Clear()
-    {
-        try
-        {
-            File.Delete(FilePath);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            log($"Zênite: não deu para apagar o código guardado ({e.GetType().Name})");
-        }
-    }
+    public void Clear() => File.Delete(FilePath);
 }

@@ -637,6 +637,10 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
             _dayWindow = new DayWindow(_day);
             _dayWindow.Show();
         }
+        // Aberta pela Central, que tem o foco: o Windows pode negar o Activate, e isto ao menos a põe na frente.
+        _dayWindow.WindowState = FormWindowState.Normal;
+        _dayWindow.TopMost = true;
+        _dayWindow.TopMost = false;
         _dayWindow.Activate();
     }
 

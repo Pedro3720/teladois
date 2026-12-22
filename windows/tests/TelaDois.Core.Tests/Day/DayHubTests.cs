@@ -81,6 +81,35 @@ public class DayHubTests
     }
 
     [Fact]
+    public async Task Se_o_codigo_nao_puder_ser_apagado_desconectar_avisa_e_o_cancelado_some_assim_mesmo()
+    {
+        var hub = Hub();
+        _source.Next = Day();
+        await hub.ConnectAsync(Code, default);
+        _store.Locked = true;
+        await Assert.ThrowsAsync<IOException>(() => hub.DisconnectAsync(default));
+        Assert.Equal(DayKind.Ready, hub.Snapshot().Kind);
+        _source.Next = new(ZeniteOutcome.Revoked);
+        await hub.RefreshAsync(default);
+        Assert.Equal((DayKind.NotConnected, null), (hub.Snapshot().Kind, hub.Snapshot().Data));
+    }
+
+    [Fact]
+    public async Task Resposta_com_o_dia_de_ontem_e_repetida_logo()
+    {
+        _store.Saved = ZeniteLink.Parse(Code);
+        _source.Next = Day("2026-12-21");
+        using var cts = new CancellationTokenSource();
+        var running = Hub().RunAsync(cts.Token);
+        await _source.WaitForCallsAsync(1);
+        var start = _time.GetUtcNow();
+        await _source.WaitForCallsAsync(2, () => _time.Advance(TimeSpan.FromSeconds(5)));
+        Assert.InRange(_time.GetUtcNow() - start, DayHub.OtherDayRetry, TimeSpan.FromMinutes(2));
+        await cts.CancelAsync();
+        await running;
+    }
+
+    [Fact]
     public async Task O_registro_nao_tem_chave_nem_titulo()
     {
         var hub = Hub();
@@ -122,5 +151,14 @@ internal sealed class MemoryStore : IZeniteStore
     public ZeniteLink? Saved { get; set; }
     public ZeniteLink? Load() => Saved;
     public void Save(ZeniteLink link) => Saved = link;
-    public void Clear() => Saved = null;
+    public bool Locked { get; set; }
+
+    public void Clear()
+    {
+        if (Locked)
+        {
+            throw new IOException("em uso");
+        }
+        Saved = null;
+    }
 }
