@@ -47,6 +47,45 @@ public sealed class AdbServerClient(IPEndPoint endpoint)
         }
     }
 
+    /// <summary>
+    /// Abre um serviço do celular (ex.: <c>localabstract:teladois</c>) sem criar porta no PC. Descartar o fluxo fecha o
+    /// canal. Lança <see cref="IOException"/> se o adb recusar; o serial nunca vai na mensagem, que pode ir ao registro.
+    /// </summary>
+    public async Task<NetworkStream> OpenServiceAsync(string serial, string service, CancellationToken ct)
+    {
+        var socket = new Socket(endpoint.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        var stream = default(NetworkStream);
+        try
+        {
+            await socket.ConnectAsync(endpoint, ct);
+            stream = new NetworkStream(socket, ownsSocket: true);
+            foreach (var request in new[] { $"host:transport:{serial}", service })
+            {
+                await stream.WriteAsync(Request(request), ct);
+                var status = await ReadAsync(stream, 4, ct);
+                if (status == "OKAY")
+                {
+                    continue;
+                }
+                var length = status == "FAIL"
+                    ? int.Parse(await ReadAsync(stream, 4, ct), NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+                    : 0;
+                var reason = length == 0 ? status : await ReadAsync(stream, length, ct);
+                throw new IOException($"o adb recusou: {reason.Replace(serial, "celular", StringComparison.Ordinal)}");
+            }
+            return stream;
+        }
+        catch
+        {
+            if (stream is not null)
+            {
+                await stream.DisposeAsync();
+            }
+            socket.Dispose();
+            throw;
+        }
+    }
+
     internal static byte[] Request(string command) => Encoding.ASCII.GetBytes($"{command.Length:X4}{command}");
 
     internal static IReadOnlyList<AdbDevice> Parse(string payload)
