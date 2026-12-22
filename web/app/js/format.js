@@ -5,10 +5,12 @@ export function formatClock(date) {
   return { hh: pad2(date.getHours()), mm: pad2(date.getMinutes()) };
 }
 
-const weekdayFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
+const weekdayFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' });
+const dayFmt = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' });
 
-export function formatWeekday(date) {
-  return weekdayFmt.format(date).toUpperCase().replace(/\.?$/, '.');
+export function formatDate(date) {
+  const weekday = weekdayFmt.format(date).replace('-feira', '');
+  return `${weekday[0].toUpperCase()}${weekday.slice(1)}, ${dayFmt.format(date)}`;
 }
 
 export function formatTrackTime(ms) {

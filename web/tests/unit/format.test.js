@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pad2, formatClock, formatWeekday, formatTrackTime, reconnectDelay, currentPosition } from '../../app/js/format.js';
+import { pad2, formatClock, formatDate, formatTrackTime, reconnectDelay, currentPosition } from '../../app/js/format.js';
 
 test('pad2 completa com zero', () => {
   assert.equal(pad2(3), '03');
@@ -11,9 +11,9 @@ test('formatClock devolve hora e minuto com dois dígitos', () => {
   assert.deepEqual(formatClock(new Date(2026, 9, 14, 9, 5)), { hh: '09', mm: '05' });
 });
 
-test('formatWeekday em maiúsculas com ponto', () => {
-  assert.equal(formatWeekday(new Date(2026, 9, 14)), 'QUA.');
-  assert.equal(formatWeekday(new Date(2026, 9, 18)), 'DOM.');
+test('formatDate por extenso, sem "-feira"', () => {
+  assert.equal(formatDate(new Date(2026, 11, 22)), 'Terça, 22 de dezembro');
+  assert.equal(formatDate(new Date(2026, 9, 18)), 'Domingo, 18 de outubro');
 });
 
 test('formatTrackTime em m:ss e nunca negativo', () => {

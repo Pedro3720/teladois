@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.Point
 import android.os.Build
 import android.os.Bundle
@@ -57,6 +58,8 @@ class MainActivity : Activity(), PcScreen {
         root.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) root.post(::placeVideo)
         }
+        // A faixa ao lado da câmera mostra o fundo da janela: preto, como o painel.
+        window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
         setContentView(root)
         PcLink.attach(this)
         PcLink.start()
@@ -166,6 +169,8 @@ class MainActivity : Activity(), PcScreen {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
+        // A letra grande do Android aumentaria só os textos do painel e cortaria o relógio: ele já é feito para ler de longe.
+        settings.textZoom = 100
         webViewClient = object : WebViewClient() {
             // Só o painel do PC abre aqui dentro.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =

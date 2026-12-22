@@ -7,7 +7,7 @@ export async function startBattery($) {
     const pct = Math.round(battery.level * 100);
     const el = $('battery');
     $('battery-level').style.strokeDasharray = `${pct} 100`;
-    $('battery-pct').textContent = String(pct);
+    $('battery-pct').textContent = `${pct}%`;
     el.classList.toggle('is-charging', battery.charging);
     el.setAttribute('aria-label', `Bateria ${pct}%${battery.charging ? ', carregando' : ''}`);
     el.hidden = false;

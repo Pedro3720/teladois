@@ -1,5 +1,7 @@
 # TelaDois — tokens de design (Etapa 1)
 
+> **Android (Etapa 7d, 22/12/2026):** o painel de `web/app/` tem visual próprio e não segue mais as tabelas abaixo, que continuam valendo para o iPhone. Fundo preto, texto `ink` e `muted`, bateria `battery`, foco `#7FA9F2`. Fonte do sistema: relógio `min(29vw, 63dvh)` peso 600; data 6,4dvh; título da música 10,5dvh em até duas linhas; capa quadrada na altura toda, encostada na borda. Botões com pelo menos 48 px.
+
 Fonte da verdade visual para o app SwiftUI (Etapa 2). Valores tirados do protótipo aprovado
 (`prototype/styles.css`, publicado em https://pedro3720.github.io/teladois/).
 

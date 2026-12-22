@@ -29,5 +29,5 @@ export async function startFakePc() {
 
 export const playing = (extra = {}) => ({
   type: 'media', state: 'playing', title: 'Maré Alta', artist: 'Trio Litoral', app: 'Spotify',
-  positionMs: 97_000, durationMs: 214_000, coverId: '', sentAt: Date.now(), ...extra,
+  positionMs: 97_000, durationMs: 214_000, canSeek: true, coverId: '', sentAt: Date.now(), ...extra,
 });

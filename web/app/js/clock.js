@@ -1,4 +1,4 @@
-import { formatClock, formatWeekday } from './format.js';
+import { formatClock, formatDate } from './format.js';
 
 export function startClock($) {
   const render = () => {
@@ -6,8 +6,7 @@ export function startClock($) {
     const { hh, mm } = formatClock(now);
     $('clock-hh').textContent = hh;
     $('clock-mm').textContent = mm;
-    $('weekday').textContent = formatWeekday(now);
-    $('day').textContent = String(now.getDate());
+    $('date').textContent = formatDate(now);
   };
   render();
   setTimeout(() => { render(); setInterval(render, 1000); }, 1000 - (Date.now() % 1000));

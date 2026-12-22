@@ -1,11 +1,10 @@
 import { currentPosition, formatTrackTime, reconnectDelay } from './format.js';
 
-const ACTIONS = ['toggle', 'next', 'prev'];
+const ACTIONS = ['toggle', 'next', 'prev', 'back15', 'forward15'];
 
 // Música do PC pelo WebSocket do TelaDois.exe: estado, capa, botões e reconexão.
 export function startMusic($, { url, coverUrl = (id) => `media/capa?id=${encodeURIComponent(id)}` }) {
   const body = document.body;
-  const root = document.documentElement;
   let socket = null;
   let attempt = 0;
   let media = { state: 'none' };
@@ -29,12 +28,10 @@ export function startMusic($, { url, coverUrl = (id) => `media/capa?id=${encodeU
     const has = hasMedia();
     body.classList.toggle('has-media', has);
     body.classList.toggle('is-paused', media.state === 'paused');
-    $('mini-player').hidden = !playing;
     $('music-empty').hidden = has;
     $('track-title').textContent = has ? media.title : '';
     $('track-artist').textContent = has ? media.artist : '';
-    $('mini-title').textContent = has ? media.title : '';
-    $('mini-artist').textContent = has ? media.artist : '';
+    for (const id of ['btn-back15', 'btn-forward15']) $(id).hidden = !(has && media.canSeek);
     $('btn-toggle').setAttribute('aria-label', playing ? 'Pausar' : 'Tocar');
     renderProgress();
   }
@@ -46,8 +43,6 @@ export function startMusic($, { url, coverUrl = (id) => `media/capa?id=${encodeU
     if (!id) {
       cover.style.backgroundImage = '';
       cover.classList.remove('has-image');
-      root.style.removeProperty('--cover-a');
-      root.style.removeProperty('--cover-b');
       return;
     }
     const img = new Image();
@@ -55,9 +50,6 @@ export function startMusic($, { url, coverUrl = (id) => `media/capa?id=${encodeU
       if (coverId !== id) return;
       cover.style.backgroundImage = `url("${img.src}")`;
       cover.classList.add('has-image');
-      const [a, b] = coverColors(img);
-      root.style.setProperty('--cover-a', a);
-      root.style.setProperty('--cover-b', b);
     };
     img.src = coverUrl(id);
   }
@@ -76,7 +68,7 @@ export function startMusic($, { url, coverUrl = (id) => `media/capa?id=${encodeU
     try { msg = JSON.parse(event.data); } catch { return; }
     if (msg?.type !== 'media') return;
     media = msg.state === 'playing' || msg.state === 'paused'
-      ? { state: msg.state, title: msg.title ?? '', artist: msg.artist ?? '', positionMs: msg.positionMs ?? 0, durationMs: msg.durationMs ?? 0 }
+      ? { state: msg.state, title: msg.title ?? '', artist: msg.artist ?? '', positionMs: msg.positionMs ?? 0, durationMs: msg.durationMs ?? 0, canSeek: msg.canSeek === true }
       : { state: 'none' };
     receivedAt = Date.now();
     applyCover(hasMedia() ? (msg.coverId ?? '') : '');
@@ -102,17 +94,4 @@ export function startMusic($, { url, coverUrl = (id) => `media/capa?id=${encodeU
   setInterval(renderProgress, 1000);
   render();
   connect();
-}
-
-// Cor média da capa (2x2 pixels) para o fundo da página de música.
-function coverColors(img) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 2;
-  canvas.height = 2;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0, 2, 2);
-  const d = ctx.getImageData(0, 0, 2, 2).data;
-  const avg = (i) => Math.round((d[i] + d[i + 4] + d[i + 8] + d[i + 12]) / 4);
-  const [r, g, b] = [avg(0), avg(1), avg(2)];
-  return [`rgb(${r} ${g} ${b})`, `rgb(${Math.round(r * 0.35)} ${Math.round(g * 0.35)} ${Math.round(b * 0.35)})`];
 }

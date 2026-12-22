@@ -1,9 +1,9 @@
 // Guarda o painel no celular: com o PC desligado ou o cabo fora, abre do cache.
-const VERSION = 'teladois-web-1';
+const VERSION = 'teladois-web-2';
 const FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/main.js', 'js/format.js', 'js/clock.js', 'js/weather.js', 'js/battery.js', 'js/dim.js', 'js/music.js',
-  'fonts/sofia-sans-extra-condensed-800.woff2', 'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
