@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TelaDois.Core.Day;
 using TelaDois.Core.Media;
 using TelaDois.Core.Panel;
 
@@ -99,4 +100,27 @@ public class PanelProtocolTests
     [InlineData("""{"type":1,"action":"next"}""")]
     [InlineData("""{"type":"media","action":"next"}""")]
     public void ParseCommand_recusa_o_resto(string json) => Assert.Null(PanelProtocol.ParseCommand(json));
+
+    [Theory]
+    [InlineData(DayKind.NotConnected, "none")]
+    [InlineData(DayKind.Loading, "loading")]
+    [InlineData(DayKind.Stale, "stale")]
+    public void Day_sem_dados_so_leva_a_situacao(DayKind kind, string state) =>
+        Assert.Equal($$"""{"type":"day","state":"{{state}}"}""", PanelProtocol.Day(new DaySnapshot(kind, null, null)));
+
+    [Fact]
+    public void Day_leva_horas_em_milissegundos_e_so_o_titulo_das_tarefas()
+    {
+        var data = new DayData("2026-12-22", [new DayEvent("Dentista", T0, T0.AddHours(1), false), new DayEvent("Feriado", T0, null, true)],
+            [new DayTask("Tarefa", "high", "2026-12-20")], 5);
+        using var doc = JsonDocument.Parse(PanelProtocol.Day(new DaySnapshot(DayKind.Ready, data, T0)));
+        var root = doc.RootElement;
+        Assert.Equal("ok", root.GetProperty("state").GetString());
+        Assert.Equal(T0.ToUnixTimeMilliseconds(), root.GetProperty("fetchedAt").GetInt64());
+        var events = root.GetProperty("events");
+        Assert.Equal(3_600_000, events[0].GetProperty("end").GetInt64() - events[0].GetProperty("start").GetInt64());
+        Assert.Equal(JsonValueKind.Null, events[1].GetProperty("end").ValueKind);
+        Assert.Equal("""{"title":"Tarefa"}""", root.GetProperty("tasks")[0].GetRawText());
+        Assert.Equal(5, root.GetProperty("taskCount").GetInt32());
+    }
 }

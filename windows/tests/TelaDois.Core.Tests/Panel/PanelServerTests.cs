@@ -5,8 +5,10 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
+using TelaDois.Core.Day;
 using TelaDois.Core.Media;
 using TelaDois.Core.Panel;
+using TelaDois.Core.Tests.Day;
 using TelaDois.Core.Tests.Fakes;
 
 namespace TelaDois.Core.Tests.Panel;
@@ -205,5 +207,27 @@ public sealed class PanelServerTests : IAsyncLifetime
     {
         await using var second = new PanelServer(_port, _dir, _hub, _ => { }, _time);
         Assert.Throws<HttpListenerException>(second.Start);
+    }
+
+    [Fact]
+    public async Task O_dia_do_Zenite_chega_ao_conectar_e_quando_muda_sem_a_chave()
+    {
+        const string code = "https://exemplo.test/api/painel#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        var source = new FakeSource();
+        var day = new DayHub(source, new MemoryStore(), _ => { }, _time);
+        var port = FreePort();
+        await using var server = new PanelServer(port, Path.Combine(_dir, "web"), _hub, _ => { }, _time, day);
+        server.Start();
+        using var socket = new ClientWebSocket();
+        await socket.ConnectAsync(new Uri($"ws://localhost:{port}/ws"), CancellationToken.None);
+        Assert.Equal("hello", (await ReceiveAsync(socket)).GetProperty("type").GetString());
+        Assert.Equal("media", (await ReceiveAsync(socket)).GetProperty("type").GetString());
+        Assert.Equal("none", (await ReceiveAsync(socket)).GetProperty("state").GetString());
+
+        source.Next = new ZeniteReply(ZeniteOutcome.Ok, new DayData("2026-12-20", [], [new DayTask("Tarefa", "low", null)], 1));
+        Assert.Equal(ConnectResult.Ok, await day.ConnectAsync(code, CancellationToken.None));
+        var changed = await ReceiveAsync(socket);
+        Assert.Equal(("day", "ok"), (changed.GetProperty("type").GetString(), changed.GetProperty("state").GetString()));
+        Assert.DoesNotContain("AAAA", changed.GetRawText());
     }
 }

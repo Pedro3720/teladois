@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.WebSockets;
 using System.Text;
+using TelaDois.Core.Day;
 using TelaDois.Core.Media;
 
 namespace TelaDois.Core.Panel;
@@ -34,17 +35,19 @@ public sealed class PanelServer : IAsyncDisposable
     private readonly MediaHub _media;
     private readonly Action<string> _log;
     private readonly TimeProvider _time;
+    private readonly DayHub? _day;
     private readonly string[] _allowedOrigins;
     private readonly CancellationTokenSource _cts = new();
     private readonly List<Task> _connections = [];
     private Task? _accepting;
 
-    public PanelServer(int port, string webRoot, MediaHub media, Action<string> log, TimeProvider? time = null)
+    public PanelServer(int port, string webRoot, MediaHub media, Action<string> log, TimeProvider? time = null, DayHub? day = null)
     {
         _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(webRoot));
         _media = media;
         _log = log;
         _time = time ?? TimeProvider.System;
+        _day = day;
         _listener.Prefixes.Add($"http://localhost:{port}/");
         _allowedOrigins = [$"http://localhost:{port}", $"http://127.0.0.1:{port}"];
     }
@@ -213,8 +216,12 @@ public sealed class PanelServer : IAsyncDisposable
             return PanelProtocol.Media(state, coverId, _time.GetUtcNow());
         }
 
-        void OnChanged() =>
-            _ = SendAsync(Current()).ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        void SendLater(string text) =>
+            _ = SendAsync(text).ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+
+        void OnChanged() => SendLater(Current());
+
+        void OnDayChanged() => SendLater(PanelProtocol.Day(_day!.Snapshot()));
 
         var refresh = new PeriodicTimer(RefreshWhilePlaying, _time);
         var refreshing = Task.Run(async () =>
@@ -235,11 +242,20 @@ public sealed class PanelServer : IAsyncDisposable
         });
 
         _media.Changed += OnChanged;
+        if (_day is not null)
+        {
+            _day.Changed += OnDayChanged;
+        }
         _log("painel: celular conectado");
         try
         {
             await SendAsync(PanelProtocol.Hello());
             await SendAsync(Current());
+            if (_day is not null)
+            {
+                await SendAsync(PanelProtocol.Day(_day.Snapshot()));
+                _day.RequestRefresh();
+            }
             var buffer = new byte[4096];
             while (socket.State == WebSocketState.Open && !ct.IsCancellationRequested)
             {
@@ -264,6 +280,10 @@ public sealed class PanelServer : IAsyncDisposable
         finally
         {
             _media.Changed -= OnChanged;
+            if (_day is not null)
+            {
+                _day.Changed -= OnDayChanged;
+            }
             refresh.Dispose();
             await refreshing;
             _log("painel: celular desconectado");
