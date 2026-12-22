@@ -3,6 +3,7 @@ using System.Net.WebSockets;
 using System.Text;
 using TelaDois.Core.Day;
 using TelaDois.Core.Media;
+using TelaDois.Core.Video.Podcast;
 
 namespace TelaDois.Core.Panel;
 
@@ -36,18 +37,20 @@ public sealed class PanelServer : IAsyncDisposable
     private readonly Action<string> _log;
     private readonly TimeProvider _time;
     private readonly DayHub? _day;
+    private readonly VideoHub? _video;
     private readonly string[] _allowedOrigins;
     private readonly CancellationTokenSource _cts = new();
     private readonly List<Task> _connections = [];
     private Task? _accepting;
 
-    public PanelServer(int port, string webRoot, MediaHub media, Action<string> log, TimeProvider? time = null, DayHub? day = null)
+    public PanelServer(int port, string webRoot, MediaHub media, Action<string> log, TimeProvider? time = null, DayHub? day = null, VideoHub? video = null)
     {
         _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(webRoot));
         _media = media;
         _log = log;
         _time = time ?? TimeProvider.System;
         _day = day;
+        _video = video;
         _listener.Prefixes.Add($"http://localhost:{port}/");
         _allowedOrigins = [$"http://localhost:{port}", $"http://127.0.0.1:{port}"];
     }
@@ -224,6 +227,10 @@ public sealed class PanelServer : IAsyncDisposable
 
         void OnDayChanged() => SendLater(() => PanelProtocol.Day(_day!.Snapshot()));
 
+        void OnVideoChanged() => SendLater(() => PanelProtocol.Video(_video!.Snapshot()));
+
+        var diffLog = new VideoDiffLog(_log, _time);
+
         var refresh = new PeriodicTimer(RefreshWhilePlaying, _time);
         var refreshing = Task.Run(async () =>
         {
@@ -247,6 +254,10 @@ public sealed class PanelServer : IAsyncDisposable
         {
             _day.Changed += OnDayChanged;
         }
+        if (_video is not null)
+        {
+            _video.Changed += OnVideoChanged;
+        }
         _log("painel: celular conectado");
         try
         {
@@ -256,6 +267,10 @@ public sealed class PanelServer : IAsyncDisposable
             {
                 await SendAsync(() => PanelProtocol.Day(_day.Snapshot()));
                 _day.RequestRefresh();
+            }
+            if (_video is not null)
+            {
+                await SendAsync(() => PanelProtocol.Video(_video.Snapshot()));
             }
             var buffer = new byte[4096];
             while (socket.State == WebSocketState.Open && !ct.IsCancellationRequested)
@@ -268,6 +283,14 @@ public sealed class PanelServer : IAsyncDisposable
                 if (PanelProtocol.ParseCommand(text) is { } command)
                 {
                     await _media.SendAsync(command, ct);
+                }
+                else if (PanelProtocol.ParseVideoOffset(text) is { } offset)
+                {
+                    _video?.SetOffset(offset.Id, offset.Ms);
+                }
+                else if (PanelProtocol.ParseVideoDiff(text) is { } diff)
+                {
+                    diffLog.Add(diff);
                 }
                 else
                 {
@@ -284,6 +307,10 @@ public sealed class PanelServer : IAsyncDisposable
             if (_day is not null)
             {
                 _day.Changed -= OnDayChanged;
+            }
+            if (_video is not null)
+            {
+                _video.Changed -= OnVideoChanged;
             }
             refresh.Dispose();
             await refreshing;

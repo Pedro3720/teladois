@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using TelaDois.Core.Day;
 using TelaDois.Core.Media;
+using TelaDois.Core.Video.Podcast;
 
 namespace TelaDois.Core.Panel;
 
@@ -63,6 +64,41 @@ public static class PanelProtocol
             message["taskCount"] = day.TaskCount;
         }
         return message.ToJsonString();
+    }
+
+    /// <summary>O vídeo do episódio; <c>id</c> nulo quando não há.</summary>
+    public static string Video(PodcastVideo? video) => PodcastVideo.IsId(video?.VideoId)
+        ? new JsonObject { ["type"] = "video", ["title"] = video!.Title, ["id"] = video.VideoId, ["offsetMs"] = video.OffsetMs }.ToJsonString()
+        : new JsonObject { ["type"] = "video", ["id"] = null }.ToJsonString();
+
+    /// <summary><c>{"type":"videoOffset","id":"...","ms":500}</c>: de meio em meio segundo, até 10 min.</summary>
+    public static (string Id, int Ms)? ParseVideoOffset(string json) =>
+        ParseMs(json, "videoOffset", PodcastVideo.MaxOffsetMs, out var id) is { } ms && ms % 500 == 0 && PodcastVideo.IsId(id) ? (id!, ms) : null;
+
+    /// <summary><c>{"type":"videoDiff","ms":-120}</c>: quanto o vídeo do celular está do som, só para o registro.</summary>
+    public static int? ParseVideoDiff(string json) => ParseMs(json, "videoDiff", 3_600_000, out _);
+
+    private static int? ParseMs(string json, string wanted, int limit, out string? id)
+    {
+        id = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String || type.GetString() != wanted
+                || !root.TryGetProperty("ms", out var value) || value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var ms)
+                || ms < -limit || ms > limit)
+            {
+                return null;
+            }
+            id = root.TryGetProperty("id", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
+            return ms;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Só aceita <c>{"type":"cmd","action":"toggle|next|prev|back15|forward15"}</c>; o resto vira <c>null</c>.</summary>

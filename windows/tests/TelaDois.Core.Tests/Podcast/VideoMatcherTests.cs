@@ -1,0 +1,37 @@
+using TelaDois.Core.Video.Podcast;
+
+namespace TelaDois.Core.Tests.Podcast;
+
+public class VideoMatcherTests
+{
+    private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
+    private static VideoCandidate V(string id, string title, double extraSeconds = 0, string channel = "canal") =>
+        new(id, channel, title, Hour + TimeSpan.FromSeconds(extraSeconds));
+    private static string? Pick(string title, params VideoCandidate[] all) => VideoMatcher.Pick(title, Hour, all)?.Id;
+
+    [Fact]
+    public void Aceita_acento_pontuacao_e_nome_do_programa_a_mais() =>
+        Assert.Equal("a", Pick("Ciência e Café: Ana Exemplo", V("a", "CIENCIA E CAFE - ANA EXEMPLO | Programa Fictício #12", -40)));
+
+    [Fact]
+    public void Recusa_duracao_diferente_outro_assunto_e_corte()
+    {
+        Assert.Null(Pick("Ciência e Café: Ana Exemplo", V("a", "Ciência e Café: Ana Exemplo", 61)));
+        Assert.Null(Pick("Ciência e Café: Ana Exemplo", V("a", "Receita de bolo com Ana")));
+        Assert.Null(VideoMatcher.Pick("Ciência e Café", TimeSpan.FromMinutes(14), [new("a", "c", "Ciência e Café", TimeSpan.FromMinutes(14))]));
+    }
+
+    [Fact]
+    public void Numero_de_episodio_diferente_recusa()
+    {
+        Assert.Null(Pick("Programa Fictício #12 Ana Exemplo", V("a", "Programa Fictício #13 Ana Exemplo")));
+        Assert.Equal("b", Pick("Programa Fictício #12 Ana Exemplo", V("a", "Programa Fictício #13 Ana Exemplo"), V("b", "Programa Fictício #12 Ana Exemplo", 5)));
+    }
+
+    [Fact]
+    public void Entre_dois_escolhe_o_titulo_mais_parecido_e_na_duvida_nenhum()
+    {
+        Assert.Equal("b", Pick("Ciência e Café: Ana Exemplo", V("a", "Ciência, Ana Exemplo", 1), V("b", "Ciência e Café: Ana Exemplo", 9)));
+        Assert.Null(Pick("Ciência e Café: Ana Exemplo", V("a", "Ciência e Café: Ana Exemplo", 1, "x"), V("b", "Ciência e Café: Ana Exemplo", 2, "y")));
+    }
+}

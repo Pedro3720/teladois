@@ -10,6 +10,7 @@ using TelaDois.Core.Media;
 using TelaDois.Core.Panel;
 using TelaDois.Core.Tests.Day;
 using TelaDois.Core.Tests.Fakes;
+using TelaDois.Core.Video.Podcast;
 
 namespace TelaDois.Core.Tests.Panel;
 
@@ -229,5 +230,47 @@ public sealed class PanelServerTests : IAsyncLifetime
         var changed = await ReceiveAsync(socket);
         Assert.Equal(("day", "ok"), (changed.GetProperty("type").GetString(), changed.GetProperty("state").GetString()));
         Assert.DoesNotContain("AAAA", changed.GetRawText());
+    }
+
+    private sealed class OneVideo : IVideoSearch, IVideoSettings
+    {
+        public bool Enabled => true;
+        public string? Key => "chave-inventada";
+
+        public Task<SearchReply> SearchAsync(string key, string title, CancellationToken ct) =>
+            Task.FromResult(new SearchReply(SearchOutcome.Ok, [new VideoCandidate("aaaaaaaaaaa", "canal", title, TimeSpan.FromHours(1))]));
+    }
+
+    [Fact]
+    public async Task O_video_chega_quando_e_achado_e_o_ajuste_volta_a_todos()
+    {
+        using var stop = new CancellationTokenSource();
+        var one = new OneVideo();
+        var video = new VideoHub(_hub, one, one, new VideoMemory(null, _ => { }), _ => { });
+        var port = FreePort();
+        await using var server = new PanelServer(port, Path.Combine(_dir, "web"), _hub, line => { lock (_log) { _log.Add(line); } }, _time, video: video);
+        server.Start();
+        using var socket = new ClientWebSocket();
+        await socket.ConnectAsync(new Uri($"ws://localhost:{port}/ws"), CancellationToken.None);
+        Assert.Equal("hello", (await ReceiveAsync(socket)).GetProperty("type").GetString());
+        Assert.Equal("media", (await ReceiveAsync(socket)).GetProperty("type").GetString());
+        Assert.Equal(JsonValueKind.Null, (await ReceiveAsync(socket)).GetProperty("id").ValueKind);
+
+        var running = video.RunAsync(stop.Token);
+        _source.Raise(new MediaState(MediaPlayback.Paused, "Ciência e Café", "", "", TimeSpan.Zero, TimeSpan.FromHours(1), DateTimeOffset.MinValue, null));
+        Assert.Equal("media", (await ReceiveAsync(socket)).GetProperty("type").GetString());
+        Assert.Equal("aaaaaaaaaaa", (await ReceiveAsync(socket)).GetProperty("id").GetString());
+
+        foreach (var text in new[] { """{"type":"videoDiff","ms":-120}""", """{"type":"videoOffset","id":"aaaaaaaaaaa","ms":500}""" })
+        {
+            await socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
+        }
+        Assert.Equal(500, (await ReceiveAsync(socket)).GetProperty("offsetMs").GetInt32());
+        lock (_log)
+        {
+            Assert.Contains("painel: vídeo a -120 ms do som", _log);
+        }
+        await stop.CancelAsync();
+        await running;
     }
 }
