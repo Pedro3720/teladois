@@ -10,6 +10,12 @@
 
 **Desenho:** `docs/superpowers/specs/2026-12-21-etapa-7b-android-segunda-tela-design.md`
 
+## Ajustes feitos durante a execução
+
+- `amf-d3d11` falha nesta placa; entrou o perfil `amf-vpp`, e as variantes `amf` e `amf30` viraram `amf-vpp` e `amf-vpp30`.
+- Com duas bancadas ao mesmo tempo o relógio delas se atrapalha; a prova passou a contar imagens novas com o `ddagrab`.
+- A prova 1 não passou com os dois em movimento. O Pedro escolheu um celular por vez: o `count` do driver voltou para 1, e o modo `--segurar` só abre mais de um monitor em um driver configurado para isso.
+
 ## Divisão da etapa em planos
 
 | Plano | Conteúdo | Quando é escrito |

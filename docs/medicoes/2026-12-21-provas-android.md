@@ -71,4 +71,4 @@ O vídeo usa cerca de 12 Mbps por celular. O A12 estava na tela de bloqueio e me
 
 ## Decisão
 
-Pendente com o Pedro: a meta de 55 quadros por segundo com os dois monitores em movimento não foi atingida por nenhuma das saídas previstas.
+Do Pedro, em 21/12/2026: **um celular por vez** como segunda tela, a 60 quadros por segundo. O driver volta a ter 1 monitor. Falta medir cada tamanho com um celular só por 5 minutos; até aqui, um monitor em 1338x618 manteve 60 por segundo em rodadas de 12 a 15 s.

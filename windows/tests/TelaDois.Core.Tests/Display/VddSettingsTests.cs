@@ -19,8 +19,8 @@ public class VddSettingsTests
     }
 
     [Fact]
-    public void Tem_um_monitor_para_cada_android_e_um_para_o_iphone() =>
-        Assert.Equal("3", Settings().Element("monitors")!.Element("count")!.Value);
+    public void Tem_um_monitor_so_porque_ha_uma_segunda_tela_por_vez() =>
+        Assert.Equal("1", Settings().Element("monitors")!.Element("count")!.Value);
 
     [Theory]
     [InlineData(1338, 618)]

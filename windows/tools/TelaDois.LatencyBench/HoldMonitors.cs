@@ -28,7 +28,7 @@ internal static class HoldMonitors
         var sizes = args[0].Split(',').Select(Size).ToList();
         if (sizes.Count > DriverCount)
         {
-            throw new ArgumentException($"o driver tem {DriverCount} monitores");
+            throw new ArgumentException($"no máximo {DriverCount} monitores");
         }
         var seconds = 600;
         if (args.Count == 3 && (args[1] != "--seconds"
@@ -67,9 +67,9 @@ internal static class HoldMonitors
                 Console.Error.WriteLine(@"o monitor virtual não ativou (instale com tools\vdd\instalar-vdd.ps1)");
                 return 1;
             }
-            // Os monitores aparecem um a um: espera todos, ou o prazo, para ver quais o Windows liga sozinho.
+            // Os monitores aparecem um a um: espera os pedidos, ou o prazo, para ver quais o Windows liga sozinho.
             var watch = Stopwatch.StartNew();
-            while (monitors.List().Count < DriverCount && watch.Elapsed < Settle)
+            while (monitors.List().Count < options.Sizes.Count && watch.Elapsed < Settle)
             {
                 await Task.Delay(100, ct);
             }
