@@ -79,3 +79,11 @@ Resultado: cerca de 60 ms. **Dentro da meta de 80 ms** em 4 das 5 fotos mesmo na
 ## Tamanho do texto
 
 Aprovado pelo Pedro nos dois celulares, nos tamanhos iniciais: 1338x618 no A54 e 1334x600 no A12.
+
+## Depois da revisão final (app versão 4, `3a374c5`)
+
+- Ligar, desligar e religar nos dois celulares: 5 aberturas, todas certas, em 2,7 a 4,4 s.
+- Trocar do A12 para o A54: o primeiro desligou e o segundo ligou sozinho em 3,6 s.
+- Abrir o app com um código estranho durante a transmissão, nos dois: a imagem continuou (na versão 3 a conexão caía).
+- Perto de 60 imagens por segundo em cada abertura. As medidas longas e as fotos de atraso são da versão 3 e não foram refeitas.
+- As correções de falha da captura foram conferidas só nos testes automáticos.
