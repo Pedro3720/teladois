@@ -34,6 +34,14 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
     private readonly Task _running;
     private readonly ToolStripMenuItem _androidItem;
     private readonly Task _android;
+    private readonly SecondScreenLease _lease = new();
+    private readonly VideoFeedFactory _video;
+
+    /// <summary>null até o adb ser encontrado.</summary>
+    private volatile AndroidScreens? _screens;
+
+    /// <summary>Completa quando o monitor que sobrou de antes já foi desativado: só então alguém pode ligar um novo.</summary>
+    private readonly Task _cleaned;
     private PanelServer? _panel;
     private WindowsMediaSource? _media;
     private readonly CommandServer _commands;
@@ -55,6 +63,10 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         var menu = new ContextMenuStrip();
         _androidItem = new ToolStripMenuItem("Android: iniciando") { Enabled = false };
         menu.Items.Add(_androidItem);
+        var phones = new ToolStripMenuItem("Segunda tela no Android");
+        phones.DropDownItems.Add("(carregando)");
+        phones.DropDownOpening += (_, _) => FillPhones(phones);
+        menu.Items.Add(phones);
         menu.Items.Add(new ToolStripSeparator());
         _monitorItem = new ToolStripMenuItem("Modo monitor (Win+Shift+])") { Enabled = false };
         _monitorItem.Click += (_, _) => ToggleMonitor();
@@ -82,6 +94,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         var ffmpegPath = FfmpegLocator.Find();
         _log.Write(ffmpegPath is null ? "FFmpeg: não encontrado" : $"FFmpeg: {ffmpegPath}");
         var video = new VideoFeedFactory(ffmpegPath, new SystemProcessRunner(), DisplayCatalog.Enumerate, () => _settings.Monitor, _log.Write, _virtualDisplay);
+        _video = video;
         video.FfmpegMissing += () =>
         {
             // Uma vez por execução: a fábrica avisa a cada conexão, o balão não precisa repetir.
@@ -115,7 +128,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
             if (Interlocked.Exchange(ref _modesWarned, 1) == 0)
             {
                 PostToUi(() => _icon.ShowBalloonTip(15000, "TelaDois",
-                    "Rode o instalador do TelaDois de novo, com \"Instalar o monitor virtual\" marcado, para o monitor do iPhone usar a resolução nova em 100%.", ToolTipIcon.Info));
+                    "Rode o instalador do TelaDois de novo, com \"Instalar o monitor virtual\" marcado, para o monitor extra usar a resolução nova em 100%.", ToolTipIcon.Info));
             }
         };
         video.ScaleNotNative += percent =>
@@ -124,8 +137,8 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
             if (Interlocked.Exchange(ref _scaleWarned, 1) == 0)
             {
                 PostToUi(() => _icon.ShowBalloonTip(15000, "TelaDois",
-                    $"O monitor do iPhone está em {percent}%. Para o programa do trabalho funcionar em todas as telas, deixe o monitor do iPhone em 100%: " +
-                    "Configurações → Tela → monitor do iPhone → Escala 100%", ToolTipIcon.Warning));
+                    $"O monitor extra está em {percent}%. Para o programa do trabalho funcionar em todas as telas, deixe o monitor extra em 100%: " +
+                    "Configurações → Tela → monitor extra → Escala 100%", ToolTipIcon.Warning));
             }
         };
         // Os eventos chegam de threads diferentes e fora da trava (podem chegar fora de ordem): na thread da bandeja,
@@ -148,13 +161,16 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
             _icon.ShowBalloonTip(10000, "TelaDois", "O atalho Win+Shift+[ não está disponível. Use o item \"Tela preta no iPhone\" da bandeja.", ToolTipIcon.Warning);
         }
 
-        var service = new UsbTunnelService(new UsbmuxClient(UsbmuxClient.DefaultEndpoint), LinkSessionOptions.Default, _log.Write, video.OpenAsync, _monitor);
+        var service = new UsbTunnelService(new UsbmuxClient(UsbmuxClient.DefaultEndpoint), LinkSessionOptions.Default, _log.Write,
+            (hello, ct) => _lease.OpenAsync("iPhone", open => video.OpenAsync(hello, open),
+                other => _log.Write($"a segunda tela está em uso no {other}: o iPhone fica no relógio"), ct), _monitor);
         service.StatusChanged += status => PostToUi(() => Show(status));
         // O desligamento de abrir termina antes do túnel começar: senão ele desativaria o dispositivo no meio de uma
         // sessão (iPhone já plugado e monitor que sobrou ativo: o PowerOnAsync da sessão acharia o monitor e seguiria).
+        _cleaned = Task.Run(PowerOffOnOpenAsync);
         _running = Task.Run(async () =>
         {
-            await PowerOffOnOpenAsync();
+            await _cleaned;
             await service.RunAsync(_cts.Token);
         });
         _android = Task.Run(() => RunAndroidAsync(_cts.Token));
@@ -195,7 +211,14 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
             }
             var adb = AdbLocator.Find(_settings.AdbPath);
             _log.Write(adb is null ? "adb: não encontrado" : $"adb: {adb}");
-            var bridge = new AdbBridge(adb is null ? null : new SystemAdbRunner(adb), new AdbServerClient(AdbServerClient.DefaultEndpoint), PanelServer.DefaultPort, _log.Write);
+            var client = new AdbServerClient(AdbServerClient.DefaultEndpoint);
+            var bridge = new AdbBridge(adb is null ? null : new SystemAdbRunner(adb), client, PanelServer.DefaultPort, _log.Write);
+            var screens = adb is null ? null : CreateScreens(adb, client);
+            if (screens is not null)
+            {
+                bridge.DevicesChanged += screens.UpdateDevices;
+                _screens = screens;
+            }
             bridge.StatusChanged += status =>
             {
                 _androidStatus = status;
@@ -203,7 +226,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
             };
             _androidStatus = bridge.Status;
             PostToUi(() => _androidItem.Text = bridge.Status.Text);
-            await bridge.RunAsync(ct);
+            await Task.WhenAll(bridge.RunAsync(ct), RunScreensAsync(screens, ct));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -215,6 +238,80 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
             PostToUi(() => _androidItem.Text = "Android: parado (veja o registro)");
         }
     }
+
+    private AndroidScreens CreateScreens(string adb, AdbServerClient client)
+    {
+        // Instalar pode esperar a confirmação no celular: limite maior que o dos outros comandos.
+        var app = new PhoneApp(new SystemAdbRunner(adb, TimeSpan.FromMinutes(3)), client, Path.Combine(AppContext.BaseDirectory, "android"));
+        var session = new AndroidScreenSession(client, _lease, _video.OpenAsync, LinkSessionOptions.Default, _log.Write);
+        return new AndroidScreens(app, session.RunAsync, _settings.SecondScreenPhone, SavePhone, _log.Write);
+    }
+
+    private async Task RunScreensAsync(AndroidScreens? screens, CancellationToken ct)
+    {
+        if (screens is null)
+        {
+            return;
+        }
+        await _cleaned;
+        await screens.RunAsync(ct);
+    }
+
+    private void SavePhone(string? id)
+    {
+        _settings.SecondScreenPhone = id;
+        SaveSettings("a escolha do celular");
+    }
+
+    private void SaveSettings(string what)
+    {
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _log.Write($"não deu para salvar {what}: {e.Message}");
+        }
+    }
+
+    /// <summary>Um item por celular no cabo: clicar liga, desliga ou instala o app.</summary>
+    private void FillPhones(ToolStripMenuItem menu)
+    {
+        menu.DropDownItems.Clear();
+        var screens = _screens;
+        foreach (var phone in screens?.Phones() ?? [])
+        {
+            var needsApp = phone.State is PhoneState.NoApp or PhoneState.OldApp;
+            var item = new ToolStripMenuItem($"{phone.Model}: {PhoneText(phone)}")
+            {
+                Checked = phone.SecondScreen && !needsApp,
+                Enabled = phone.State is not (PhoneState.Unauthorized or PhoneState.Installing),
+            };
+            item.Click += (_, _) => _ = needsApp
+                ? screens!.Install(phone.Id)
+                : screens!.Select(phone.Id, !phone.SecondScreen || phone.State == PhoneState.Closed);
+            menu.DropDownItems.Add(item);
+        }
+        if (menu.DropDownItems.Count == 0)
+        {
+            menu.DropDownItems.Add(new ToolStripMenuItem("nenhum celular no cabo") { Enabled = false });
+        }
+    }
+
+    private static string PhoneText(PhoneInfo phone) => phone.Message ?? phone.State switch
+    {
+        PhoneState.NoApp => "instalar o app",
+        PhoneState.OldApp => "atualizar o app",
+        PhoneState.Installing => "instalando (confirme no celular, se ele pedir)",
+        PhoneState.Off => "desligada",
+        PhoneState.Opening => "abrindo",
+        PhoneState.On => "ligada",
+        PhoneState.Closed => "app fechado no celular (clique para abrir)",
+        PhoneState.Unauthorized => "autorize a depuração USB no celular",
+        PhoneState.NoDriver => "falta o monitor virtual no PC",
+        _ => "erro",
+    };
 
     /// <summary>
     /// Leva <paramref name="action"/> para a thread da bandeja. Nunca lança: quem chama é o túnel (ou o
@@ -393,14 +490,7 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
     private void SaveMonitor(DisplayOutput output)
     {
         _settings.Monitor = output.DeviceName;
-        try
-        {
-            _settings.Save();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            _log.Write($"não deu para salvar a escolha do monitor: {e.Message}");
-        }
+        SaveSettings("a escolha do monitor");
         _log.Write($"monitor transmitido: {output.DeviceName} (vale na próxima conexão)");
     }
 
@@ -441,7 +531,14 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         _androidStatus?.Model,
         _monitor.WantsVideo,
         _monitor.WantsDark,
-        DisplayCatalog.Choose(StreamableMonitors(), _settings.Monitor)?.DeviceName));
+        DisplayCatalog.Choose(StreamableMonitors(), _settings.Monitor)?.DeviceName)
+    {
+        Phones = _screens?.Phones() ?? [],
+    });
+
+    bool ICommandTarget.SetSecondScreen(string id, bool on) => OnUi(() => _screens?.Select(id, on) ?? false);
+
+    bool ICommandTarget.InstallApp(string id) => OnUi(() => _screens?.Install(id) ?? false);
 
     bool ICommandTarget.SetMonitor(bool on) => OnUi(() =>
     {
@@ -520,7 +617,8 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
         }
         try
         {
-            _android.Wait(TimeSpan.FromSeconds(2));
+            // Inclui a segunda tela no Android, que solta o monitor antes de terminar.
+            _android.Wait(ExitWait);
         }
         catch (AggregateException)
         {

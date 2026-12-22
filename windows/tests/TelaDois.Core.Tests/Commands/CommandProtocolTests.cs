@@ -72,6 +72,9 @@ public class CommandProtocolTests
     [InlineData("""{"cmd":"monitor","ligado":"sim"}""")]
     [InlineData("""{"cmd":"telaPreta","ligado":1}""")]
     [InlineData("""{"cmd":"escolherMonitor"}""")]
+    [InlineData("""{"cmd":"segundaTela","id":"SERIAL0A54"}""")]
+    [InlineData("""{"cmd":"segundaTela","ligado":true}""")]
+    [InlineData("""{"cmd":"instalarApp","id":5}""")]
     [InlineData("""{"cmd":"escolherMonitor","id":""}""")]
     public void Argumento_errado_e_pedido_invalido_sem_mexer_em_nada(string line)
     {
@@ -93,6 +96,39 @@ public class CommandProtocolTests
     {
         Assert.Equal(@"\\.\DISPLAY2", Ask("""{"cmd":"escolherMonitor","id":"\\\\.\\DISPLAY2"}""").GetProperty("monitorTransmitido").GetString());
         Assert.Equal(CommandProtocol.MonitorNotFound, Error(Ask("""{"cmd":"escolherMonitor","id":"\\\\.\\DISPLAY9"}""")));
+    }
+
+    [Theory]
+    [InlineData(PhoneState.NoApp, "semApp")]
+    [InlineData(PhoneState.OldApp, "appAntigo")]
+    [InlineData(PhoneState.Installing, "instalando")]
+    [InlineData(PhoneState.Off, "desligado")]
+    [InlineData(PhoneState.Opening, "abrindo")]
+    [InlineData(PhoneState.On, "ligado")]
+    [InlineData(PhoneState.Closed, "fechado")]
+    [InlineData(PhoneState.Unauthorized, "semAutorizacao")]
+    [InlineData(PhoneState.NoDriver, "semDriver")]
+    [InlineData(PhoneState.Error, "erro")]
+    public void Estado_lista_os_celulares(PhoneState state, string name)
+    {
+        _target.Current = _target.Current with { Phones = [new PhoneInfo("SERIAL0A54", "SM A546E", true, state, "motivo")] };
+        var phone = Assert.Single(Ask("""{"cmd":"estado"}""").GetProperty("celulares").EnumerateArray().ToList());
+        Assert.Equal("SERIAL0A54", phone.GetProperty("id").GetString());
+        Assert.Equal("SM A546E", phone.GetProperty("modelo").GetString());
+        Assert.True(phone.GetProperty("segundaTela").GetBoolean());
+        Assert.Equal(name, phone.GetProperty("estado").GetString());
+        Assert.Equal("motivo", phone.GetProperty("mensagem").GetString());
+    }
+
+    [Fact]
+    public void Segunda_tela_e_instalacao_vao_para_o_celular_pedido()
+    {
+        _target.Current = _target.Current with { Phones = [new PhoneInfo("SERIAL0A54", "SM A546E", false, PhoneState.Off, null)] };
+        Assert.Equal(1, Ask("""{"cmd":"segundaTela","id":"SERIAL0A54","ligado":true}""").GetProperty("celulares").GetArrayLength());
+        Ask("""{"cmd":"instalarApp","id":"SERIAL0A54"}""");
+        Assert.Equal(["segundaTela SERIAL0A54 True", "estado", "instalarApp SERIAL0A54", "estado"], _target.Calls);
+        Assert.Equal(CommandProtocol.PhoneNotFound, Error(Ask("""{"cmd":"segundaTela","id":"OUTRO","ligado":true}""")));
+        Assert.Equal(CommandProtocol.PhoneNotFound, Error(Ask("""{"cmd":"instalarApp","id":"OUTRO"}""")));
     }
 
     [Fact]

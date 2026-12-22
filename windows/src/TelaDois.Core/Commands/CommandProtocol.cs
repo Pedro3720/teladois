@@ -6,7 +6,11 @@ namespace TelaDois.Core.Commands;
 
 /// <summary>O que a Central do Celular vê do TelaDois no comando <c>estado</c>.</summary>
 public sealed record CommandState(
-    bool IPhoneConnected, string Android, string? AndroidModel, bool Monitor, bool Dark, string? StreamedMonitor);
+    bool IPhoneConnected, string Android, string? AndroidModel, bool Monitor, bool Dark, string? StreamedMonitor)
+{
+    /// <summary>Os Androids no cabo.</summary>
+    public IReadOnlyList<PhoneInfo> Phones { get; init; } = [];
+}
 
 /// <summary>Um monitor que pode ser transmitido: o nome do dispositivo (<c>\\.\DISPLAY1</c>) e o texto do menu.</summary>
 public sealed record MonitorChoice(string Id, string Name);
@@ -27,6 +31,12 @@ public interface ICommandTarget
     /// <summary>false = esse monitor não está mais ligado.</summary>
     bool ChooseMonitor(string id);
 
+    /// <summary>Segunda tela num Android; ligar um desliga o outro. false = esse celular não está no cabo.</summary>
+    bool SetSecondScreen(string id, bool on);
+
+    /// <summary>Instala ou atualiza o app em segundo plano. false = esse celular não está no cabo.</summary>
+    bool InstallApp(string id);
+
     void OpenLog();
 
     /// <summary>Fecha o TelaDois; chamado pelo servidor depois de mandar a resposta do <c>sair</c>.</summary>
@@ -45,6 +55,7 @@ public static class CommandProtocol
     public const string NoIPhone = "sem iPhone conectado";
     public const string MonitorModeOff = "modo monitor desligado";
     public const string MonitorNotFound = "monitor não encontrado";
+    public const string PhoneNotFound = "celular não encontrado";
     public const string Failed = "falha no TelaDois";
 
     public static CommandReply InvalidReply => Reply(Error(Invalid));
@@ -73,7 +84,11 @@ public static class CommandProtocol
                 "monitor" => Switch(request, target.SetMonitor, NoIPhone, target),
                 "telaPreta" => Switch(request, target.SetDark, MonitorModeOff, target),
                 "monitores" => Reply(MonitorsJson(target.Monitors())),
-                "escolherMonitor" => Choose(request, target),
+                "escolherMonitor" => WithId(request, target.ChooseMonitor, MonitorNotFound, target),
+                "segundaTela" => request["ligado"] is JsonValue flag && flag.TryGetValue(out bool on)
+                    ? WithId(request, id => target.SetSecondScreen(id, on), PhoneNotFound, target)
+                    : InvalidReply,
+                "instalarApp" => WithId(request, target.InstallApp, PhoneNotFound, target),
                 "abrirRegistro" => Ok(target.OpenLog),
                 "sair" => new CommandReply(OkJson(), Quit: true),
                 _ => Reply(Error(Unknown)),
@@ -95,13 +110,13 @@ public static class CommandProtocol
         return Reply(apply(on) ? StateJson(target.State()) : Error(refused));
     }
 
-    private static CommandReply Choose(JsonObject request, ICommandTarget target)
+    private static CommandReply WithId(JsonObject request, Func<string, bool> apply, string refused, ICommandTarget target)
     {
         if (request["id"] is not JsonValue value || !value.TryGetValue(out string? id) || string.IsNullOrEmpty(id))
         {
             return InvalidReply;
         }
-        return Reply(target.ChooseMonitor(id) ? StateJson(target.State()) : Error(MonitorNotFound));
+        return Reply(apply(id) ? StateJson(target.State()) : Error(refused));
     }
 
     private static CommandReply Ok(Action action)
@@ -124,7 +139,31 @@ public static class CommandProtocol
         ["monitor"] = state.Monitor,
         ["telaPreta"] = state.Dark,
         ["monitorTransmitido"] = state.StreamedMonitor,
+        ["celulares"] = new JsonArray([.. state.Phones.Select(PhoneJson)]),
     }.ToJsonString();
+
+    private static JsonNode PhoneJson(PhoneInfo phone) => new JsonObject
+    {
+        ["id"] = phone.Id,
+        ["modelo"] = phone.Model,
+        ["segundaTela"] = phone.SecondScreen,
+        ["estado"] = PhoneStateName(phone.State),
+        ["mensagem"] = phone.Message,
+    };
+
+    private static string PhoneStateName(PhoneState state) => state switch
+    {
+        PhoneState.NoApp => "semApp",
+        PhoneState.OldApp => "appAntigo",
+        PhoneState.Installing => "instalando",
+        PhoneState.Off => "desligado",
+        PhoneState.Opening => "abrindo",
+        PhoneState.On => "ligado",
+        PhoneState.Closed => "fechado",
+        PhoneState.Unauthorized => "semAutorizacao",
+        PhoneState.NoDriver => "semDriver",
+        _ => "erro",
+    };
 
     private static string MonitorsJson(IReadOnlyList<MonitorChoice> monitors)
     {

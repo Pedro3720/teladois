@@ -25,6 +25,8 @@
   <ItemGroup>
     <!-- Painel do Android: o app web vai junto, em web\ ao lado do TelaDois.exe. -->
     <Content Include="..\..\..\web\app\**\*" LinkBase="web" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- App do Android já assinado (tools/android/assinar.sh). Sem ele o TelaDois monta igual e avisa que o app não veio. -->
+    <Content Include="..\..\..\android\pronto\TelaDois.apk;..\..\..\android\pronto\versao.txt" LinkBase="android" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\..\android\pronto\TelaDois.apk')" />
   </ItemGroup>
 
 </Project>

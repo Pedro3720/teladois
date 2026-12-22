@@ -10,6 +10,9 @@ internal sealed class TraySettings
     /// <summary>Caminho do adb.exe; vazio = procurar no PATH e no SDK do Android.</summary>
     public string? AdbPath { get; set; }
 
+    /// <summary>Serial do Android escolhido como segunda tela; vazio = nenhum. Fica só neste PC.</summary>
+    public string? SecondScreenPhone { get; set; }
+
     private static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TelaDois", "settings.json");
 
     public static TraySettings Load()

@@ -82,6 +82,18 @@ internal sealed class FakeCommandTarget : ICommandTarget
         return true;
     }
 
+    public bool SetSecondScreen(string id, bool on)
+    {
+        Add($"segundaTela {id} {on}");
+        return Current.Phones.Any(p => p.Id == id);
+    }
+
+    public bool InstallApp(string id)
+    {
+        Add($"instalarApp {id}");
+        return Current.Phones.Any(p => p.Id == id);
+    }
+
     public void OpenLog() => Add("registro");
 
     public void Quit() => Add("sair");
