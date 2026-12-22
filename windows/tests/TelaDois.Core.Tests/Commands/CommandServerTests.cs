@@ -97,7 +97,9 @@ public sealed class CommandServerTests : IAsyncLifetime
         if (OperatingSystem.IsWindows())
         {
             using var pipe = _server.NewPipe();
-            var me = WindowsIdentity.GetCurrent().User;
+            // CurrentUserOnly dá o pipe ao dono do token: o próprio usuário, ou o grupo Administradores quando o
+            // processo roda elevado (como no GitHub Actions). Nunca a Todos nem a Usuários.
+            var me = WindowsIdentity.GetCurrent().Owner;
             var rules = pipe.GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier))
                 .Cast<PipeAccessRule>().ToList();
             Assert.NotEmpty(rules);
