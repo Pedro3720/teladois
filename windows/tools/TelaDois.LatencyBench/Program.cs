@@ -31,6 +31,10 @@ internal static class Program
         {
             return await RunModeAsync(ct => HoldMonitors.RunAsync(HoldMonitors.Parse(args[1..]), ct), HoldMonitors.Usage);
         }
+        if (args is ["--cabo"])
+        {
+            return await RunModeAsync(CableProbe.RunAsync, CableProbe.Usage);
+        }
 
         BenchOptions options;
         try
