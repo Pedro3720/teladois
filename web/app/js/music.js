@@ -68,7 +68,7 @@ export function startMusic($, { url, coverUrl = (id) => `media/capa?id=${encodeU
     try { msg = JSON.parse(event.data); } catch { return; }
     if (msg?.type !== 'media') return;
     media = msg.state === 'playing' || msg.state === 'paused'
-      ? { state: msg.state, title: msg.title ?? '', artist: msg.artist ?? '', positionMs: msg.positionMs ?? 0, durationMs: msg.durationMs ?? 0, canSeek: msg.canSeek === true }
+      ? { state: msg.state, title: msg.title ?? '', artist: msg.artist ?? '', positionMs: msg.positionMs ?? 0, durationMs: msg.durationMs ?? 0, canSeek: msg.canSeek === true, rate: msg.rate || 1 }
       : { state: 'none' };
     receivedAt = Date.now();
     applyCover(hasMedia() ? (msg.coverId ?? '') : '');

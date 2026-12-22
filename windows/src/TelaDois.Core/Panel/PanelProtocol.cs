@@ -17,19 +17,6 @@ public static class PanelProtocol
         {
             return new JsonObject { ["type"] = "media", ["state"] = "none" }.ToJsonString();
         }
-        var position = state.Position;
-        if (state.Playback == MediaPlayback.Playing && state.PositionAt != DateTimeOffset.MinValue)
-        {
-            position += now - state.PositionAt;
-        }
-        if (state.Duration > TimeSpan.Zero && position > state.Duration)
-        {
-            position = state.Duration;
-        }
-        if (position < TimeSpan.Zero)
-        {
-            position = TimeSpan.Zero;
-        }
         return new JsonObject
         {
             ["type"] = "media",
@@ -37,9 +24,10 @@ public static class PanelProtocol
             ["title"] = state.Title,
             ["artist"] = state.Artist,
             ["app"] = state.App,
-            ["positionMs"] = (long)position.TotalMilliseconds,
+            ["positionMs"] = (long)state.PositionNow(now).TotalMilliseconds,
             ["durationMs"] = (long)state.Duration.TotalMilliseconds,
             ["canSeek"] = state.CanSeek,
+            ["rate"] = state.Rate,
             ["coverId"] = coverId,
             ["sentAt"] = now.ToUnixTimeMilliseconds(),
         }.ToJsonString();

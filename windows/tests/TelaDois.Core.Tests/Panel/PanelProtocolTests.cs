@@ -53,6 +53,15 @@ public class PanelProtocolTests
     }
 
     [Fact]
+    public void Media_em_velocidade_maior_avanca_mais_e_informa_a_velocidade()
+    {
+        var fast = Playing(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(214)) with { Rate = 1.5 };
+        using var doc = JsonDocument.Parse(PanelProtocol.Media(fast, "", T0.AddSeconds(10)));
+        Assert.Equal(25_000, doc.RootElement.GetProperty("positionMs").GetInt64());
+        Assert.Equal(1.5, doc.RootElement.GetProperty("rate").GetDouble());
+    }
+
+    [Fact]
     public void Media_pausado_nao_avanca()
     {
         var paused = Playing(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(214)) with { Playback = MediaPlayback.Paused };

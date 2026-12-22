@@ -25,6 +25,18 @@ public class MediaSeekTests
     public void Para_um_segundo_antes_do_fim_para_nao_trocar_de_faixa() =>
         Assert.Equal(TimeSpan.FromSeconds(599), MediaSeek.Target(At(590), Step, T0));
 
+    [Theory]
+    [InlineData(15, 205)]
+    [InlineData(-15, 175)]
+    public void Em_velocidade_maior_conta_o_que_o_audio_andou(int delta, int expected) =>
+        Assert.Equal(TimeSpan.FromSeconds(expected), MediaSeek.Target(At(100) with { Rate = 1.5 }, TimeSpan.FromSeconds(delta), T0.AddSeconds(60)));
+
+    [Theory]
+    [InlineData(15, 600)]
+    [InlineData(-15, 585)]
+    public void Leitura_velha_nao_leva_para_fora_da_faixa(int delta, int expected) =>
+        Assert.Equal(TimeSpan.FromSeconds(expected), MediaSeek.Target(At(590), TimeSpan.FromSeconds(delta), T0.AddSeconds(60)));
+
     [Fact]
     public void No_ultimo_segundo_avancar_nao_volta() =>
         Assert.Equal(TimeSpan.FromSeconds(599.5), MediaSeek.Target(At(599), Step, T0.AddSeconds(0.5)));

@@ -9,11 +9,7 @@ public static class MediaSeek
 
     public static TimeSpan Target(MediaState state, TimeSpan delta, DateTimeOffset now)
     {
-        var position = state.Position;
-        if (state.Playback == MediaPlayback.Playing && state.PositionAt != DateTimeOffset.MinValue)
-        {
-            position += now - state.PositionAt;
-        }
+        var position = state.PositionNow(now);
         var target = position + delta;
         var last = state.Duration - EndMargin;
         if (delta > TimeSpan.Zero && target > last)

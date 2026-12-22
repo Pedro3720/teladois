@@ -108,6 +108,13 @@ test('queda da conexão esconde a música e reconecta sozinho', async ({ page })
   await expect(page.getByTestId('track-title')).toHaveText('Maré Alta');
 });
 
+test('título sem espaços quebra a linha em vez de ser cortado', async ({ page }) => {
+  pc.state = playing({ title: 'episodio_'.repeat(8) });
+  await open(page);
+  await showMusic(page);
+  expect(await page.getByTestId('track-title').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
 test('toque com a tela preta só acorda, sem mandar comando', async ({ page }) => {
   pc.state = playing();
   await open(page, '&dim=1');

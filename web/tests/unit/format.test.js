@@ -34,6 +34,7 @@ test('currentPosition anda só tocando e para na duração', () => {
   assert.equal(currentPosition(playing, 1000, 9000), 12_000);
   const paused = { ...playing, state: 'paused' };
   assert.equal(currentPosition(paused, 1000, 9000), 10_000);
+  assert.equal(currentPosition({ ...playing, durationMs: 60_000, rate: 1.5 }, 0, 10_000), 25_000);
   const noDuration = { state: 'playing', positionMs: 1000, durationMs: 0 };
   assert.equal(currentPosition(noDuration, 0, 500), 1500);
 });

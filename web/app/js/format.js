@@ -30,5 +30,5 @@ export function reconnectDelay(attempt) {
 export function currentPosition(media, receivedAt, now) {
   const limit = media.durationMs > 0 ? media.durationMs : Infinity;
   if (media.state !== 'playing') return Math.min(media.positionMs, limit);
-  return Math.min(media.positionMs + (now - receivedAt), limit);
+  return Math.min(media.positionMs + (now - receivedAt) * (media.rate || 1), limit);
 }

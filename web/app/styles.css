@@ -106,7 +106,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; bo
 }
 .track-title, .track-artist, .music-empty { margin: 0; }
 .track-title {
-  font-size: 10.5dvh; font-weight: 650; line-height: 1.12; letter-spacing: -.02em;
+  font-size: 10.5dvh; font-weight: 650; line-height: 1.12; letter-spacing: -.02em; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 .track-artist { margin-top: 1.5dvh; font-size: 6.2dvh; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

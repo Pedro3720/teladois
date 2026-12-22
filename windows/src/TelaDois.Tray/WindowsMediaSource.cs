@@ -10,6 +10,7 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
     private readonly GlobalSystemMediaTransportControlsSessionManager _manager;
     private readonly Action<string> _log;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
+    private readonly SeekGuard _seekGuard = new(); // só dentro de _refreshGate
     private GlobalSystemMediaTransportControlsSession? _session;
     private volatile MediaState _current = MediaState.None;
 
@@ -56,47 +57,8 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
         await _refreshGate.WaitAsync();
         try
         {
-            var session = _session;
-            MediaState state;
-            if (session is null)
-            {
-                state = MediaState.None;
-            }
-            else
-            {
-                var info = session.GetPlaybackInfo();
-                var playback = info.PlaybackStatus switch
-                {
-                    GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing => MediaPlayback.Playing,
-                    GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused => MediaPlayback.Paused,
-                    _ => MediaPlayback.None,
-                };
-                if (playback == MediaPlayback.None)
-                {
-                    state = MediaState.None;
-                }
-                else
-                {
-                    var props = await session.TryGetMediaPropertiesAsync();
-                    var timeline = session.GetTimelineProperties();
-                    var cover = props.Thumbnail is null ? null : await ReadCoverAsync(props.Thumbnail);
-                    var previous = _current;
-                    if (cover is null && previous.Title == props.Title && previous.Artist == props.Artist)
-                    {
-                        cover = previous.Cover;
-                    }
-                    state = new MediaState(
-                        playback,
-                        props.Title ?? "",
-                        props.Artist ?? "",
-                        AppName(session.SourceAppUserModelId),
-                        timeline.Position - timeline.StartTime,
-                        timeline.EndTime - timeline.StartTime,
-                        timeline.LastUpdatedTime,
-                        cover,
-                        CanSeek: info.Controls.IsPlaybackPositionEnabled && timeline.EndTime > timeline.StartTime);
-                }
-            }
+            var state = _session is { } session ? await ReadAsync(session) : MediaState.None;
+            state = _seekGuard.Apply(state, DateTimeOffset.UtcNow);
             _current = state;
             Changed?.Invoke(state);
         }
@@ -108,6 +70,40 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
         {
             _refreshGate.Release();
         }
+    }
+
+    private async Task<MediaState> ReadAsync(GlobalSystemMediaTransportControlsSession session)
+    {
+        var info = session.GetPlaybackInfo();
+        var playback = info.PlaybackStatus switch
+        {
+            GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing => MediaPlayback.Playing,
+            GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused => MediaPlayback.Paused,
+            _ => MediaPlayback.None,
+        };
+        if (playback == MediaPlayback.None)
+        {
+            return MediaState.None;
+        }
+        var props = await session.TryGetMediaPropertiesAsync();
+        var timeline = session.GetTimelineProperties();
+        var cover = props.Thumbnail is null ? null : await ReadCoverAsync(props.Thumbnail);
+        var previous = _current;
+        if (cover is null && previous.Title == props.Title && previous.Artist == props.Artist)
+        {
+            cover = previous.Cover;
+        }
+        return new MediaState(
+            playback,
+            props.Title ?? "",
+            props.Artist ?? "",
+            AppName(session.SourceAppUserModelId),
+            timeline.Position - timeline.StartTime,
+            timeline.EndTime - timeline.StartTime,
+            timeline.LastUpdatedTime,
+            cover,
+            CanSeek: info.Controls.IsPlaybackPositionEnabled && timeline.EndTime > timeline.StartTime,
+            Rate: info.PlaybackRate is > 0 and var rate ? rate : 1);
     }
 
     private static async Task<byte[]?> ReadCoverAsync(IRandomAccessStreamReference reference)
@@ -141,8 +137,8 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
         var ok = command switch
         {
             MediaCommand.Toggle => await session.TryTogglePlayPauseAsync(),
-            MediaCommand.Next => await session.TrySkipNextAsync(),
-            MediaCommand.Previous => await session.TrySkipPreviousAsync(),
+            MediaCommand.Next => await SkipAsync(session.TrySkipNextAsync),
+            MediaCommand.Previous => await SkipAsync(session.TrySkipPreviousAsync),
             MediaCommand.Back15 => await SeekAsync(session, -MediaSeek.Step),
             MediaCommand.Forward15 => await SeekAsync(session, MediaSeek.Step),
             _ => false,
@@ -153,23 +149,46 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
         }
     }
 
+    private async Task<bool> SkipAsync(Func<Windows.Foundation.IAsyncOperation<bool>> skip)
+    {
+        await _refreshGate.WaitAsync();
+        try
+        {
+            _seekGuard.RecordSkip(_current, DateTimeOffset.UtcNow);
+        }
+        finally
+        {
+            _refreshGate.Release();
+        }
+        return await skip();
+    }
+
     private async Task<bool> SeekAsync(GlobalSystemMediaTransportControlsSession session, TimeSpan delta)
     {
-        var state = _current;
-        if (!state.CanSeek)
+        await _refreshGate.WaitAsync();
+        try
         {
-            return false;
+            var state = _seekGuard.Apply(await ReadAsync(session), DateTimeOffset.UtcNow);
+            var now = DateTimeOffset.UtcNow;
+            if (!ReferenceEquals(session, _session) || !_seekGuard.Allows(state, _current, now))
+            {
+                return false;
+            }
+            var target = MediaSeek.Target(state, delta, now);
+            if (!await session.TryChangePlaybackPositionAsync((session.GetTimelineProperties().StartTime + target).Ticks))
+            {
+                return false;
+            }
+            _seekGuard.RecordSeek(state, target, now);
+            // Lê de novo: a pessoa pode ter pausado enquanto o tocador atendia o pulo.
+            _current = _seekGuard.Apply(await ReadAsync(session), DateTimeOffset.UtcNow);
+            Changed?.Invoke(_current);
+            return true;
         }
-        var now = DateTimeOffset.UtcNow;
-        var target = MediaSeek.Target(state, delta, now);
-        if (!await session.TryChangePlaybackPositionAsync((session.GetTimelineProperties().StartTime + target).Ticks))
+        finally
         {
-            return false;
+            _refreshGate.Release();
         }
-        // O Windows avisa a posição nova com atraso: sem isto, dois toques rápidos pulariam 15 s em vez de 30.
-        _current = state with { Position = target, PositionAt = now };
-        Changed?.Invoke(_current);
-        return true;
     }
 
     public void Dispose()
