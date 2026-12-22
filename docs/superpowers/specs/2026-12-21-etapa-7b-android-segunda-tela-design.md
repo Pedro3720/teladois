@@ -66,7 +66,7 @@ Central  --named pipe-->  TelaDois.exe
 ### 3.1 Conexão com cada celular
 - O TelaDois abre o canal pelo servidor do adb (`127.0.0.1:5037`): `host:transport:<serial>` e depois `localabstract:teladois`. Cada celular tem o próprio canal. Nenhuma porta nova é aberta no PC e nada fica para trás quando o programa fecha.
 - O app escuta nesse socket local. O protocolo é o mesmo do iPhone (`HELLO`, `CONFIG`, `VIDEO`, `VIDEO_END`, `PING`, `PONG`, `SCREEN`, `BYE`), com os mesmos bytes de referência nos testes.
-- **Código de abertura:** o TelaDois sorteia 16 bytes a cada abertura e os entrega no `am start`. O app manda esses 16 bytes antes do `HELLO` e só aceita conexão do uid 2000 (o serviço do adb, conferido nos dois celulares). Se os bytes não baterem, o TelaDois fecha o canal **sem enviar nenhuma imagem**. Assim, outro app do celular que ocupe o mesmo nome não recebe a tela do PC.
+- **Código de abertura:** o TelaDois sorteia 16 bytes a cada abertura e os entrega no `am start`. O app manda esses 16 bytes, espera ficar visível e desbloqueado, manda um byte `1` e só então o `HELLO`; ele só aceita conexão do uid 2000 (o serviço do adb, conferido nos dois celulares). Se os bytes não baterem, o TelaDois fecha o canal **sem enviar nenhuma imagem**. Assim, outro app do celular que ocupe o mesmo nome não recebe a tela do PC.
 - O código nunca vai para o registro. O serial também não: o registro usa o modelo.
 
 ### 3.2 Um monitor virtual
@@ -94,10 +94,10 @@ Os dois celulares têm quase o mesmo tamanho físico, então o objetivo é o tex
 
 ### 3.5 Instalação do app
 - O APK acompanha o TelaDois em `android/TelaDois.apk`. A Central pede, o TelaDois instala com `adb install -r` só no celular escolhido.
-- A versão instalada é lida com `dumpsys package` e comparada com a do APK que acompanha o TelaDois.
+- A versão instalada é lida com `pm list packages --show-versioncode` e comparada com a do APK que acompanha o TelaDois.
 - **Montagem:** Kotlin sem bibliotecas externas, `minSdk 29`, em `android/`. O GitHub Actions testa e gera o APK sem assinatura.
 - **Assinatura:** feita neste PC com uma chave própria, guardada fora do git. Se a chave se perder, basta desinstalar e instalar de novo: o app não guarda dados importantes.
-- Permissão pedida: só `INTERNET`, por causa do painel e do clima.
+- Permissão pedida: só `INTERNET`, por causa do painel. Sem a permissão de localização, a temperatura não aparece no painel dentro do app; no Chrome continua aparecendo.
 
 ## 4. Canal de comandos da Central
 
@@ -122,7 +122,7 @@ O `id` só circula entre os dois programas neste PC. A Central valida o formato 
 | Ligar o segundo celular | O primeiro desliga por completo, o monitor passa para o segundo |
 | FFmpeg cai | A captura reinicia como hoje; após falhas seguidas, a linha vira `erro` |
 | Celular bloqueado ao ligar | O app conecta mesmo bloqueado (visto no A12), então ele informa se a tela está visível. Enquanto não estiver, nada é transmitido e a linha mostra "Desbloqueie o celular"; após 20 s vira `erro` |
-| Código não confere | Canal fechado, nenhuma imagem enviada, linha em `erro` |
+| Código não confere | Canal fechado, nenhuma imagem enviada. O TelaDois tenta de novo por 20 s (o código pode ser de uma abertura anterior) e então a linha vira `erro` |
 | TelaDois fecha | O monitor virtual sai do desktop e o driver é desativado |
 | TelaDois morre de repente | Na próxima abertura, o monitor que sobrou é retirado, como já acontece hoje |
 
@@ -139,7 +139,7 @@ O driver é o Virtual Display Driver 25.7.23, baixado do GitHub oficial com SHA-
 ## 7. Testes
 
 - **PC (xUnit):** um dono por vez (troca entre os Androids, disputa com o iPhone, o novo só liga depois que o anterior soltou o monitor, trocas rápidas em sequência); canal do adb com servidor falso; código errado não recebe imagem; comandos novos; tamanhos da seção 3.3.
-- **App (JUnit no GitHub Actions):** protocolo com os mesmos bytes de referência, código de abertura e divisão das mensagens.
+- **App (testes em Kotlin puro no GitHub Actions, sem biblioteca):** protocolo com os mesmos bytes de referência, código de abertura e divisão das mensagens.
 - **Central (pytest):** linhas do cartão, validação do `id`, cada estado, dois celulares e prévia visual.
 - **Real, com o usuário:** ligar um, trocar para o outro e voltar; arrastar janelas; soltar e reconectar um cabo; fechar o app; usar a webcam com a segunda tela ligada; sair da Central.
 - **Fluidez:** cada celular sozinho em cada tamanho oferecido, com pelo menos 55 imagens novas por segundo; no tamanho escolhido, por 5 minutos seguidos. Um tamanho que não passar não é oferecido.
@@ -151,4 +151,4 @@ O driver é o Virtual Display Driver 25.7.23, baixado do GitHub oficial com SHA-
 2. Trocar de um para o outro funciona sem reiniciar nada, e nenhum monitor virtual sobra depois de desligar.
 3. O app é instalado pela Central, sem linha de comando.
 4. As metas de atraso foram medidas e registradas em `docs/medicoes/`, mesmo que não tenham sido atingidas.
-5. As suítes dos dois repositórios e a CI estão verdes, e a revisão da equipe Coral foi feita.
+5. As suítes dos dois repositórios e a CI estão verdes, e a revisão final (`revisor-final`) foi feita.
