@@ -62,6 +62,12 @@ fun parseCode(hex: String?): ByteArray? {
     return ByteArray(16) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 }
 
+/**
+ * Quantas imagens prontas pular. Duas juntas são normais (o decodificador entrega em pares) e a tela mostra uma depois da
+ * outra; acima disso é atraso acumulado, e as mais antigas saem.
+ */
+fun imagesToSkip(ready: Int): Int = maxOf(0, ready - 2)
+
 /** O maior tamanho com a proporção do vídeo que cabe na tela. */
 fun fit(screenWidth: Int, screenHeight: Int, videoWidth: Int, videoHeight: Int): Pair<Int, Int> {
     val byWidth = screenWidth.toLong() * videoHeight / videoWidth

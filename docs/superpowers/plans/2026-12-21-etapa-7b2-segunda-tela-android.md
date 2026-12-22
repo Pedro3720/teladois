@@ -10,6 +10,12 @@
 
 **Desenho:** `docs/superpowers/specs/2026-12-21-etapa-7b-android-segunda-tela-design.md`
 
+## Ajustes feitos durante a execução
+
+- O `ffplay` não respeita `-t` com `-autoexit` nesse uso; as medições usam `timeout`.
+- Programas abertos pelo Claude enxergam uma cópia antiga de `%LOCALAPPDATA%`: o registro é lido pela aba do Terminal.
+- A primeira versão do app (2) pulava uma imagem sempre que duas ficavam prontas juntas: o PC enviava 60 por segundo e a tela recebia de 46 a 55. A versão 3 mostra as duas em ordem e só pula acima disso, e conta as imagens que apareceram de verdade.
+
 ## Divisão da etapa em planos
 
 | Plano | Conteúdo |
@@ -3418,7 +3424,7 @@ L="$LOCALAPPDATA/TelaDois/tela-dois.log"
 M=$(grep -oE 'monitor virtual \\\\\.\\DISPLAY[0-9]+ na DXGI' "$L" | tail -1 | grep -oE 'DISPLAY[0-9]+')
 read X Y W H < <(M=$M powershell -NoProfile -Command 'Add-Type -Namespace W -Name U -MemberDefinition "[System.Runtime.InteropServices.DllImport(`"user32.dll`")] public static extern bool SetProcessDPIAware();"; [void][W.U]::SetProcessDPIAware(); Add-Type -A System.Windows.Forms; [Windows.Forms.Screen]::AllScreens | ? DeviceName -like "*$env:M" | % { "{0} {1} {2} {3}" -f $_.Bounds.X, $_.Bounds.Y, $_.Bounds.Width, $_.Bounds.Height }' | tr -d '\r')
 N=$(wc -l < "$L")
-ffplay -hide_banner -loglevel error -noborder -left $X -top $Y -t 300 -autoexit -f lavfi -i "testsrc2=size=${W}x${H}:rate=60"
+timeout -k 2 300 ffplay -hide_banner -loglevel error -nostats -noborder -left $X -top $Y -f lavfi -i "testsrc2=size=${W}x${H}:rate=60"
 tail -n +$((N+1)) "$L" | grep "na tela" | sed -E 's/.*enviadas ([0-9]+).*na tela ([0-9]+).*receber→decodificar méd ([0-9]+) \/ máx ([0-9]+).*/\1 \2 \3 \4/' | sort -n -k2 |
   awk '{n++; e+=$1; t+=$2; d+=$3; v[n]=$2; if($4>m) m=$4} END {printf "segundos %d; enviadas %.1f/s; na tela %.1f/s; pior 5%% %d/s; no celular média %.0f ms, máximo %d ms\n", n, e/n, t/n, v[int(n*0.05)+1], d/n, m}'
 ```
@@ -3430,7 +3436,7 @@ Expected: média "na tela" de pelo menos 55 por segundo em cada celular, no tama
 O Pedro fotografa o PC e o celular juntos, 5 fotos por celular, com um cronômetro que aparece nos dois monitores ao mesmo tempo (janela atravessando a divisa entre o monitor principal e o virtual):
 
 ```bash
-ffplay -hide_banner -loglevel error -noborder -left $((X-500)) -top $Y -t 120 -autoexit -f lavfi -i "color=black:size=1000x300:rate=60,drawtext=fontfile='C\:/Windows/Fonts/consola.ttf':fontcolor=white:fontsize=60:x=30:y=100:text='%{pts\:hms}',drawtext=fontfile='C\:/Windows/Fonts/consola.ttf':fontcolor=white:fontsize=60:x=530:y=100:text='%{pts\:hms}'"
+timeout -k 2 120 ffplay -hide_banner -loglevel error -nostats -noborder -left $((X-500)) -top $Y -f lavfi -i "color=black:size=1000x300:rate=60,drawtext=fontfile='C\:/Windows/Fonts/consola.ttf':fontcolor=white:fontsize=60:x=30:y=100:text='%{pts\:hms}',drawtext=fontfile='C\:/Windows/Fonts/consola.ttf':fontcolor=white:fontsize=60:x=530:y=100:text='%{pts\:hms}'"
 ```
 
 O comando supõe o monitor virtual à direita do principal; se não estiver, ajustar `-left`. Metas: até 80 ms no A54 e até 120 ms no A12. Registrar o resultado mesmo que a meta não seja atingida.

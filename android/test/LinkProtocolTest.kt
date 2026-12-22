@@ -78,6 +78,9 @@ fun main() {
         same(null, parseCode("00"))
         same(null, parseCode("zz".repeat(16)))
     }
+    test("só pula imagens com atraso acumulado") {
+        same(listOf(0, 0, 0, 1, 3), listOf(0, 1, 2, 3, 5).map(::imagesToSkip))
+    }
     test("a imagem mantém a proporção") {
         same(Pair(2340, 1080), fit(2340, 1080, 1338, 618))
         same(Pair(1600, 719), fit(1600, 720, 1334, 600))
