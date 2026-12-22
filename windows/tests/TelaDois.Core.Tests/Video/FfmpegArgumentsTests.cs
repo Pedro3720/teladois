@@ -13,6 +13,15 @@ public class FfmpegArgumentsTests
             EncoderProfiles.Candidates.Select(p => p.Codec));
 
     [Fact]
+    public void AmfVppReducesOnTheGpuToTheAnnouncedSize()
+    {
+        var profile = EncoderProfiles.Candidates.Single(p => p.Id == "amf-vpp");
+        var settings = EncodeSettings.Default with { ScaleTo = (1920, 887) };
+        Assert.Equal("vpp_amf=w=1920:h=886:format=nv12", profile.FilterFor(settings));
+        Assert.Equal((1920, 886), profile.EncodedSize(2340, 1080, settings));
+    }
+
+    [Fact]
     public void BuildsMonitorCapture()
     {
         var args = FfmpegArguments.ForMonitor(Qsv, 1, 60);

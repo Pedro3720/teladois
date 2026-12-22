@@ -21,7 +21,7 @@ public sealed record EncoderProfile(string Id, string Codec, string Filter, IRea
         Filter.Contains(EncoderProfiles.EvenCrop, StringComparison.Ordinal) || Filter.Contains(EncoderProfiles.AmfVpp, StringComparison.Ordinal) || Filter.Contains(EncoderProfiles.QsvEvenCrop, StringComparison.Ordinal);
 
     /// <summary>
-    /// O filtro do perfil com <see cref="EncodeSettings.ScaleTo"/> aplicado: <c>vpp_qsv</c> ganha <c>:w=:h=</c>; os
+    /// O filtro do perfil com <see cref="EncodeSettings.ScaleTo"/> aplicado: <c>vpp_amf</c> e <c>vpp_qsv</c> levam o tamanho; os
     /// perfis com download ganham <c>,scale=W:H</c> logo depois do corte. Perfis sem filtro não mudam.
     /// </summary>
     public string FilterFor(EncodeSettings? settings)
@@ -31,6 +31,10 @@ public sealed record EncoderProfile(string Id, string Codec, string Filter, IRea
             return Filter;
         }
         var (w, h) = (target.Width & ~1, target.Height & ~1);
+        if (Filter == EncoderProfiles.AmfVpp)
+        {
+            return $"vpp_amf=w={w}:h={h}:format=nv12";
+        }
         return Filter.Contains(EncoderProfiles.QsvEvenCrop, StringComparison.Ordinal)
             ? Filter.Replace(EncoderProfiles.QsvEvenCrop, $"{EncoderProfiles.QsvEvenCrop}:w={w}:h={h}", StringComparison.Ordinal)
             : Filter.Replace(EncoderProfiles.EvenCrop, $"{EncoderProfiles.EvenCrop},scale={w}:{h}", StringComparison.Ordinal);
