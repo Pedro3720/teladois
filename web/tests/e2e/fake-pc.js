@@ -10,6 +10,7 @@ export async function startFakePc() {
     received: [],
     state: null,
     day: null,
+    video: null,
     connections: () => sockets.size,
     send(msg) {
       fake.state = msg;
@@ -17,6 +18,10 @@ export async function startFakePc() {
     },
     sendDay(msg) {
       fake.day = msg;
+      for (const s of sockets) s.send(JSON.stringify(msg));
+    },
+    sendVideo(msg) {
+      fake.video = msg;
       for (const s of sockets) s.send(JSON.stringify(msg));
     },
     dropAll() { for (const s of sockets) s.terminate(); },
@@ -29,6 +34,7 @@ export async function startFakePc() {
     ws.send(JSON.stringify({ type: 'hello', version: 1 }));
     if (fake.state) ws.send(JSON.stringify(fake.state));
     if (fake.day) ws.send(JSON.stringify(fake.day));
+    if (fake.video) ws.send(JSON.stringify(fake.video));
   });
   return fake;
 }

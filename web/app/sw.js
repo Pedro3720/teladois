@@ -1,9 +1,9 @@
 // Guarda o painel no celular: com o PC desligado ou o cabo fora, abre do cache.
-const VERSION = 'teladois-web-3';
+const VERSION = 'teladois-web-4';
 const FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/main.js', 'js/format.js', 'js/clock.js', 'js/weather.js', 'js/battery.js', 'js/dim.js', 'js/music.js',
-  'js/link.js', 'js/pages.js', 'js/day.js',
+  'js/link.js', 'js/pages.js', 'js/day.js', 'js/sync.js', 'js/video.js',
   'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

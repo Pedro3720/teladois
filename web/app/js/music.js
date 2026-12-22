@@ -77,5 +77,9 @@ export function startMusic($, { send, coverUrl = (id) => `media/capa?id=${encode
 
   setInterval(renderProgress, 1000);
   render();
-  return { onMessage, onOnline };
+  // Para o vídeo do podcast: onde o PC está agora; null sem nada tocando.
+  const position = () => (hasMedia()
+    ? { title: media.title, seconds: currentPosition(media, receivedAt, Date.now()) / 1000, playing: media.state === 'playing', rate: media.rate }
+    : null);
+  return { onMessage, onOnline, position };
 }

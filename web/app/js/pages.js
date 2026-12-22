@@ -1,7 +1,7 @@
 // Páginas lado a lado; o painel abre no relógio. `current` é a escolha da pessoa e sobrevive à queda do PC;
 // `shown` é a que está na tela (só o relógio, sem o PC). O encaixe do navegador às vezes deixa a página fora do
 // lugar (visto no Galaxy A12): ao terminar a rolagem ou mudar o tamanho, ela é alinhada de novo.
-export function startPages($) {
+export function startPages($, { onChange = () => {} } = {}) {
   const pages = $('pages');
   const clock = $('page-clock');
   let current = clock;
@@ -17,6 +17,7 @@ export function startPages($) {
     shown = visible().includes(current) ? current : clock;
     align();
     paint();
+    onChange();
   };
   pages.addEventListener('scroll', () => {
     if (pages.clientWidth !== width) return; // rolagem causada pela mudança de tamanho: a página é a mesma
@@ -24,9 +25,10 @@ export function startPages($) {
     if (!page || page === shown) return;
     current = shown = page;
     paint();
+    onChange();
   }, { passive: true });
   pages.addEventListener('scrollend', align);
   new ResizeObserver(() => { refresh(); width = pages.clientWidth; }).observe(pages);
   refresh();
-  return { refresh };
+  return { refresh, isShown: (id) => shown.dataset.testid === id };
 }

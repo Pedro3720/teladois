@@ -1,0 +1,186 @@
+import { createSync } from './sync.js';
+
+const API = 'https://www.youtube.com/iframe_api';
+const LEAD_KEY = 'teladois.video.lead';
+const DETAIL_MS = 8_000;
+const RETRY_MS = 60_000;          // sem internet: tenta de novo logo
+const REFUSED_MS = 10 * 60_000;   // o YouTube recusou este vídeo
+const START_MS = 30_000;          // tempo para o player abrir e começar
+
+let apiReady = null;
+const loadApi = () => (apiReady ??= new Promise((resolve, reject) => {
+  window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+  const script = Object.assign(document.createElement('script'), { src: API });
+  script.onerror = () => { script.remove(); apiReady = null; reject(new Error('sem internet')); };
+  document.head.append(script);
+}));
+
+// Vídeo do podcast no lugar da capa. Mudo: o som é o do PC. Em qualquer dúvida ou erro, volta a capa.
+export function startVideo($, { send, position, isShown, onActive }) {
+  const body = document.body;
+  let video = null;        // { id, title, offsetMs }
+  let player = null;
+  let playerId = '';
+  let ready = false;
+  let creating = false;
+  let aliveAt = 0;         // última vez que o player estava como deveria
+  let askedRate = 0;
+  let askedAt = 0;
+  let failedId = '';
+  let retryAt = 0;
+  let detailTimer = null;
+  let reportedAt = 0;
+  const savedLead = Number(localStorage.getItem(LEAD_KEY));
+  const sync = createSync({ lead: savedLead > 0 && savedLead <= 3 ? savedLead : 0.8, onLead: (v) => localStorage.setItem(LEAD_KEY, v.toFixed(2)) });
+
+  function detail(on) {
+    clearTimeout(detailTimer);
+    body.classList.toggle('is-video-detail', on);
+    if (on) detailTimer = setTimeout(() => detail(false), DETAIL_MS);
+  }
+
+  function show(on) {
+    if (body.classList.toggle('has-video', on)) return;
+    detail(false);
+    onActive(false);
+  }
+
+  function destroy() {
+    try { player?.destroy(); } catch { /* o player já tinha sumido */ }
+    player = null;
+    playerId = '';
+    ready = false;
+    askedRate = 0;
+    $('video').replaceChildren();
+    sync.reset();
+  }
+
+  function fail(wait) {
+    failedId = playerId;
+    retryAt = Date.now() + wait;
+    destroy();
+    show(false);
+  }
+
+  async function create(id) {
+    creating = true;
+    playerId = id;
+    try {
+      const YT = await loadApi();
+      if (video?.id !== id || !isShown()) return;
+      const slot = document.createElement('div');
+      $('video').replaceChildren(slot);
+      aliveAt = Date.now();
+      const mine = new YT.Player(slot, {
+        videoId: id,
+        playerVars: {
+          autoplay: 1, mute: 1, controls: 0, playsinline: 1, rel: 0, disablekb: 1, fs: 0, iv_load_policy: 3,
+          start: Math.max(0, Math.floor(wanted() ?? 0)), origin: location.origin,
+        },
+        events: {
+          onReady: () => { if (player === mine) { ready = true; aliveAt = Date.now(); mine.mute(); tick(); } },
+          onError: () => { if (player === mine) fail(REFUSED_MS); },
+          onAutoplayBlocked: () => { if (player === mine) fail(REFUSED_MS); },
+        },
+      });
+      player = mine;
+    } catch {
+      if (playerId === id) fail(RETRY_MS);
+    } finally {
+      creating = false;
+    }
+  }
+
+  // Onde o vídeo deveria estar, em segundos; null quando o PC não está nesse episódio.
+  function wanted() {
+    const now = position();
+    return video && now && now.title === video.title ? now.seconds + video.offsetMs / 1000 : null;
+  }
+
+  // O YouTube só aceita algumas velocidades; nas outras o vídeo nunca acompanharia o som.
+  function rateFits(rate, now) {
+    if (askedRate !== rate) {
+      askedRate = rate;
+      askedAt = now;
+      if (player.getPlaybackRate() !== rate) player.setPlaybackRate(rate);
+    }
+    return player.getPlaybackRate() === rate || now - askedAt < 2_000;
+  }
+
+  function tick() {
+    const now = Date.now();
+    const target = wanted();
+    if (target === null || (player && playerId !== video.id)) {
+      if (player) destroy();
+      show(false);
+      if (target === null) return;
+    }
+    if (!isShown()) {
+      if (ready && player.getPlayerState() === 1) player.pauseVideo();
+      aliveAt = now;
+      onActive(false);
+      return;
+    }
+    if (!player) {
+      if (!creating && !(failedId === video.id && now < retryAt)) create(video.id);
+      return;
+    }
+    if (!ready) {
+      if (now - aliveAt > START_MS) fail(RETRY_MS);
+      return;
+    }
+
+    const { playing, rate } = position();
+    const length = player.getDuration();
+    const inside = target >= 0 && (!length || target < length - 1) && rateFits(rate, now);
+    const wantPlaying = playing && inside;
+    const state = player.getPlayerState();
+    if (!wantPlaying || state === 1) aliveAt = now;
+    if (now - aliveAt > START_MS) { fail(REFUSED_MS); return; }
+    show(inside);
+    onActive(wantPlaying);
+    if (!player.isMuted()) player.mute();
+
+    const current = player.getCurrentTime();
+    const place = inside || !length ? Math.max(0, target) : Math.min(Math.max(0, target), Math.max(0, length - 1));
+    const action = sync.step({ now, target: place, current, wantPlaying, state, rate });
+    if (action?.play) player.playVideo();
+    if (action?.pause) player.pauseVideo();
+    if (action?.seekTo !== undefined) player.seekTo(action.seekTo, true);
+    if (!action && wantPlaying && state === 1 && now - reportedAt > 10_000) {
+      reportedAt = now;
+      send({ type: 'videoDiff', ms: Math.round((current - target) * 1000) });
+    }
+  }
+
+  function renderOffset() {
+    const s = (video?.offsetMs ?? 0) / 1000;
+    $('video-offset').textContent = s === 0 ? 'Vídeo no tempo' : `Vídeo ${s > 0 ? '+' : '-'}${Math.abs(s).toFixed(1).replace('.', ',')} s`;
+  }
+
+  // Cada toque com as informações abertas renova os 8 s; no próprio vídeo, o clique abre e fecha.
+  document.addEventListener('pointerup', () => { if (body.classList.contains('is-video-detail')) detail(true); });
+  $('video').addEventListener('click', () => detail(!body.classList.contains('is-video-detail')));
+  document.addEventListener('click', (e) => {
+    const step = Number(e.target.closest('[data-offset]')?.dataset.offset);
+    if (!step || !video) return;
+    video.offsetMs = Math.max(-600_000, Math.min(600_000, video.offsetMs + step));
+    renderOffset();
+    send({ type: 'videoOffset', id: video.id, ms: video.offsetMs });
+    tick();
+  });
+  document.addEventListener('visibilitychange', tick);
+  setInterval(tick, 250);
+  renderOffset();
+
+  return {
+    onMessage(msg) {
+      if (msg.type !== 'video') return;
+      video = msg.id ? { id: msg.id, title: msg.title, offsetMs: msg.offsetMs ?? 0 } : null;
+      renderOffset();
+      tick();
+    },
+    onOnline(online) { if (!online) { video = null; tick(); } },
+    onPage: tick,
+  };
+}

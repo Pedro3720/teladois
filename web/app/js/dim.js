@@ -2,9 +2,11 @@
 export function startDim($, { seconds }) {
   const body = document.body;
   let timer = null;
+  let held = false;
   const isDimmed = () => body.classList.contains('is-dimmed');
   const arm = () => {
     clearTimeout(timer);
+    if (held) return;
     timer = setTimeout(() => body.classList.add('is-dimmed'), seconds * 1000);
   };
   const wake = () => {
@@ -24,4 +26,12 @@ export function startDim($, { seconds }) {
   });
   keepScreenOn();
   arm();
+  return {
+    // Com o vídeo tocando a tela fica acesa; depois, o tempo recomeça.
+    hold(on) {
+      if (on === held) return;
+      held = on;
+      if (on && isDimmed()) wake(); else arm();
+    },
+  };
 }

@@ -153,6 +153,24 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; bo
 .is-paused .icon-pause { display: none; }
 .is-paused .icon-play { display: block; }
 
+/* ---------- Vídeo do podcast: nada fica por cima do player ---------- */
+/* Enquanto carrega, o player já tem tamanho mas não aparece: a capa continua na tela. */
+.video { position: absolute; left: 0; top: 0; width: min(100dvh * 16 / 9, 100vw - 34dvh); height: 100dvh; visibility: hidden; display: grid; place-items: center; background: #000; }
+.video iframe { width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; pointer-events: none; }
+.video-sync { display: none; }
+.has-video .cover, .has-video .dots:has([data-dot="music"].is-active) { display: none; }
+.has-video .video { position: static; width: auto; visibility: visible; }
+.has-video .page-music { grid-template-columns: min(100dvh * 16 / 9, 100vw - 34dvh) minmax(0, 1fr); }
+.has-video .music-info { padding-block: 8dvh; padding-left: 2vw; padding-right: max(env(safe-area-inset-right), 2vw); }
+.has-video .controls { flex: 1; flex-direction: column; margin: 0; }
+.has-video:not(.is-video-detail) :is(.track, .progress, [data-action="prev"], [data-action="next"]) { display: none; }
+.is-video-detail .page-music { grid-template-columns: 50vw minmax(0, 1fr); }
+.is-video-detail .controls { flex: none; flex-direction: row; }
+.is-video-detail .ctrl { width: 13dvh; }
+.is-video-detail .track-title { font-size: 7.5dvh; }
+.is-video-detail .video-sync { display: flex; align-items: center; justify-content: space-between; font-size: 5dvh; color: var(--muted); }
+.video-sync button { min-width: 64px; min-height: 48px; padding: 0 3dvh; border-radius: 24px; background: #1c1c1e; color: var(--ink); font-size: 5dvh; }
+
 /* ---------- Tela preta (economia de bateria) ---------- */
 .dim {
   position: fixed; inset: 0;

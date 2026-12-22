@@ -46,6 +46,7 @@
       </section>
 
       <section class="page page-music" aria-label="Música" data-testid="page-music">
+        <div class="video" data-testid="video" role="button" aria-label="Mostrar título, tempo e ajuste do vídeo"></div>
         <div class="cover" data-testid="cover" aria-hidden="true"><span class="cover-mark">♪</span></div>
         <div class="music-info">
           <div class="track">
@@ -74,6 +75,11 @@
           <div class="progress" data-testid="progress" hidden>
             <div class="progress-track"><div class="progress-fill" data-testid="progress-fill"></div></div>
             <div class="progress-times"><span data-testid="elapsed">0:00</span><span data-testid="remaining">-0:00</span></div>
+          </div>
+          <div class="video-sync">
+            <button type="button" data-offset="-500" data-testid="offset-minus" aria-label="Atrasar o vídeo meio segundo">-0,5 s</button>
+            <span data-testid="video-offset"></span>
+            <button type="button" data-offset="500" data-testid="offset-plus" aria-label="Adiantar o vídeo meio segundo">+0,5 s</button>
           </div>
         </div>
       </section>
