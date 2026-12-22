@@ -31,7 +31,7 @@ internal sealed class DayWindow : Form
 
         var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
         buttons.Controls.AddRange(_connect, _disconnect);
-        var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1 };
+        var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Location = new Point(16, 16) };
         layout.Controls.Add(new Label
         {
             Text = "No Zênite, abra Perfil, Painel do celular, gere o código e cole aqui.",
