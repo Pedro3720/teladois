@@ -175,7 +175,11 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
                 return false;
             }
             var target = MediaSeek.Target(state, delta, now);
-            if (!await session.TryChangePlaybackPositionAsync((session.GetTimelineProperties().StartTime + target).Ticks))
+            // Depois da leitura da capa, o código continua numa thread do Windows que não pode mandar comandos
+            // (RPC_E_WRONG_THREAD): o pedido sai de uma thread comum.
+            var accepted = await Task.Run(async () =>
+                await session.TryChangePlaybackPositionAsync((session.GetTimelineProperties().StartTime + target).Ticks));
+            if (!accepted)
             {
                 return false;
             }
