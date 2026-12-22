@@ -108,5 +108,10 @@ public static class BenchVariants
         // por imagem nova cai de 8 para 4 ms (time_timeout = metade do intervalo) e o pedido acontece 2× por intervalo.
         // Se o parado cair: a demora é do ritmo do ddagrab a 60/s (fps30 já indicava isso); se não: é depois dele.
         new("grab120", "qsv-hwmap", EncodeSettings.Default with { GrabFps = 120 }),
+
+        // Etapa 7b: placa AMD (os perfis que o app escolhe nela). amf30 é a primeira saída se dois monitores não couberem.
+        new("amf", "amf-d3d11", EncodeSettings.Default),
+        new("amf-download", "amf-download", EncodeSettings.Default),
+        new("amf30", "amf-d3d11", EncodeSettings.Default, Fps: 30),
     ];
 }

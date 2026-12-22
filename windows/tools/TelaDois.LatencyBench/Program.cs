@@ -27,6 +27,10 @@ internal static class Program
     {
         Console.OutputEncoding = Encoding.UTF8;
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        if (args is ["--segurar", ..])
+        {
+            return await RunModeAsync(ct => HoldMonitors.RunAsync(HoldMonitors.Parse(args[1..]), ct), HoldMonitors.Usage);
+        }
 
         BenchOptions options;
         try
@@ -96,6 +100,43 @@ internal static class Program
         {
             // O relatório sempre é gravado, com o que já foi medido.
             Report(options, runs);
+            cleanedUp.Set();
+        }
+    }
+
+    /// <summary>Os modos que não são medição: Ctrl+C e fechar o console cancelam, e a limpeza do modo roda antes de sair.</summary>
+    private static async Task<int> RunModeAsync(Func<CancellationToken, Task<int>> mode, string usage)
+    {
+        using var cts = new CancellationTokenSource();
+        using var cleanedUp = new ManualResetEventSlim();
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            cts.Cancel();
+        };
+        using var hangup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, context =>
+        {
+            context.Cancel = true;
+            cts.Cancel();
+            cleanedUp.Wait(TimeSpan.FromSeconds(4));
+        });
+        try
+        {
+            return await mode(cts.Token);
+        }
+        catch (ArgumentException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            Console.Error.WriteLine(usage);
+            return 2;
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Error.WriteLine("interrompido");
+            return 130;
+        }
+        finally
+        {
             cleanedUp.Set();
         }
     }
