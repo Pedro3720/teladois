@@ -31,7 +31,10 @@ public sealed class FfmpegCapture : IVideoFeed
     /// estourou. Descartar (o usuário desligou, tirou o cabo ou saiu) não chama: isso não diz nada sobre a compressão.
     /// Se ele lançar, a falha só vai para o log.
     /// </param>
-    public FfmpegCapture(IProcessRunner runner, string ffmpegPath, IReadOnlyList<string> arguments, VideoConfig config, Action<string> log, IReadOnlyList<TimeSpan>? backoff = null, TimeSpan? maxQueueAge = null, Action? endedWithoutFrames = null)
+    /// <param name="restartArguments">Argumentos de cada reinício (o monitor pode ter mudado de número); <c>null</c> = agora não dá, conta como falha.</param>
+    /// <param name="giveUpAfter">Falhas seguidas sem imagem até desistir, e <see cref="NextAsync"/> terminar; <c>null</c> = tenta para sempre.</param>
+    public FfmpegCapture(IProcessRunner runner, string ffmpegPath, IReadOnlyList<string> arguments, VideoConfig config, Action<string> log, IReadOnlyList<TimeSpan>? backoff = null, TimeSpan? maxQueueAge = null, Action? endedWithoutFrames = null,
+        Func<IReadOnlyList<string>?>? restartArguments = null, int? giveUpAfter = null)
     {
         var waits = backoff ?? DefaultBackoff;
         if (waits.Count == 0)
@@ -43,7 +46,7 @@ public sealed class FfmpegCapture : IVideoFeed
         Config = config;
         _queue = new FrameQueue(maxQueueAge, meters: Meters);
         _queue.DropStarted += () => log($"cabo atrasado: descartando até a próxima imagem completa ({_queue.Dropped} descartadas até agora)");
-        _pump = Task.Run(() => PumpAsync(runner, ffmpegPath, arguments, log, waits, _cts.Token));
+        _pump = Task.Run(() => PumpAsync(runner, ffmpegPath, arguments, log, waits, restartArguments, giveUpAfter, _cts.Token));
     }
 
     public VideoConfig Config { get; }
@@ -65,15 +68,17 @@ public sealed class FfmpegCapture : IVideoFeed
     }
 
     /// <summary>Nunca lança: com <c>ct</c> cancelado, retorna; qualquer outra falha vai para o log e para a espera de reinício.</summary>
-    private async Task PumpAsync(IProcessRunner runner, string ffmpegPath, IReadOnlyList<string> arguments, Action<string> log, IReadOnlyList<TimeSpan> waits, CancellationToken ct)
+    private async Task PumpAsync(IProcessRunner runner, string ffmpegPath, IReadOnlyList<string> arguments, Action<string> log, IReadOnlyList<TimeSpan> waits,
+        Func<IReadOnlyList<string>?>? restartArguments, int? giveUpAfter, CancellationToken ct)
     {
         var attempt = 0;
         var runsWithoutFrames = 0;
+        IReadOnlyList<string>? current = arguments;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                if (await RunOnceAsync(runner, ffmpegPath, arguments, log, ct))
+                if (current is not null && await RunOnceAsync(runner, ffmpegPath, current, log, ct))
                 {
                     attempt = 0;
                     runsWithoutFrames = 0;
@@ -100,6 +105,12 @@ public sealed class FfmpegCapture : IVideoFeed
             {
                 ReportNoFrames();
             }
+            if (runsWithoutFrames >= giveUpAfter)
+            {
+                log($"FFmpeg: {runsWithoutFrames} falhas seguidas sem imagem, captura encerrada");
+                _cts.Cancel();
+                return;
+            }
             var wait = waits[Math.Min(attempt, waits.Count - 1)];
             attempt++;
             log($"FFmpeg: nova tentativa em {wait.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture)} ms");
@@ -110,6 +121,18 @@ public sealed class FfmpegCapture : IVideoFeed
             catch (OperationCanceledException)
             {
                 return;
+            }
+            if (restartArguments is not null)
+            {
+                try
+                {
+                    current = restartArguments();
+                }
+                catch (Exception e)
+                {
+                    log($"não deu para procurar o monitor: {e.Message}");
+                    current = null;
+                }
             }
         }
     }

@@ -316,4 +316,35 @@ public class FfmpegCaptureTests
         Assert.True(first.IsKeyframe);
         Assert.NotEmpty((await capture.NextAsync(cts.Token)).Data);
     }
+
+    [Fact]
+    public async Task GivesUpAfterTheLimitOfRunsInARowWithoutPictures()
+    {
+        var starts = 0;
+        // Imagens na 2ª: a contagem recomeça depois dela.
+        var runner = new FakeProcessRunner(_ => new FakeProcess(1, Interlocked.Increment(ref starts) == 2 ? AccessUnitReaderTests.Fixture() : null));
+        await using var capture = new FfmpegCapture(runner, "ffmpeg", ["-x"], Config, _ => { }, FastBackoff, maxQueueAge: TimeSpan.FromMinutes(1), giveUpAfter: 3);
+        using var cts = new CancellationTokenSource(Generous);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            while (true)
+            {
+                await capture.NextAsync(cts.Token);
+            }
+        });
+        Assert.False(cts.IsCancellationRequested, "a captura não desistiu");
+        await Task.Delay(100);
+        Assert.Equal(5, runner.Started.Count);
+    }
+
+    [Fact]
+    public async Task RestartsWithFreshArgumentsAndStartsNothingWithoutThem()
+    {
+        var fresh = new Queue<IReadOnlyList<string>?>([null, ["-y"]]);
+        var last = new BlockingStream();
+        var runner = new FakeProcessRunner(args => args.Contains("-y") ? new FakeProcess(0, hangs: true, stream: last) : new FakeProcess(1));
+        await using var capture = new FfmpegCapture(runner, "ffmpeg", ["-x"], Config, _ => { }, FastBackoff, restartArguments: fresh.Dequeue);
+        await last.ReadStarted.Task.WaitAsync(Generous);
+        Assert.Equal(["-x", "-y"], runner.Started.Select(a => a[0]));
+    }
 }

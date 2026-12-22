@@ -55,7 +55,12 @@ public sealed class AndroidScreenSession(
     {
         report(new PhoneStatus(PhoneState.Opening));
         var code = RandomNumberGenerator.GetBytes(CodeLength);
-        var started = await adb.ShellAsync(serial, $"am start -n app.teladois/.MainActivity --es codigo {Convert.ToHexString(code)}", ct);
+        string started;
+        using (var limit = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            limit.CancelAfter(OpenLimit);
+            started = await adb.ShellAsync(serial, $"am start -n app.teladois/.MainActivity --es codigo {Convert.ToHexString(code)}", limit.Token);
+        }
         if (started.Contains("Error", StringComparison.Ordinal))
         {
             return new PhoneStatus(PhoneState.Error, "O app não abriu no celular");
@@ -73,10 +78,13 @@ public sealed class AndroidScreenSession(
 
         using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);
         PhoneStatus? failure = null;
+        var shown = false;
         var target = VideoTarget.Android(() => failure = new PhoneStatus(PhoneState.NoDriver));
         var video = new AlwaysOn(() =>
         {
-            failure ??= new PhoneStatus(PhoneState.Error, "A imagem parou. Desligue e ligue de novo");
+            failure ??= new PhoneStatus(PhoneState.Error, shown
+                ? "A imagem parou. Desligue e ligue de novo"
+                : "A imagem não começou. Veja se a tela do PC está acesa e tente de novo");
             session.Cancel();
         });
         var reason = await LinkSession.RunAsync(
@@ -85,6 +93,7 @@ public sealed class AndroidScreenSession(
             {
                 if (status.Video is not null)
                 {
+                    shown = true;
                     report(new PhoneStatus(PhoneState.On));
                 }
             },
@@ -93,13 +102,26 @@ public sealed class AndroidScreenSession(
             (hello, token) => lease.OpenAsync(
                 Owner,
                 open => openVideo(hello, target, open),
-                other => failure = new PhoneStatus(PhoneState.Error, $"A segunda tela está em uso no {other}"),
+                other =>
+                {
+                    if (other == Owner)
+                    {
+                        log($"segunda tela no {name}: o vídeo anterior não soltou o monitor em {lease.Wait.TotalSeconds:0} s");
+                    }
+                    failure = new PhoneStatus(PhoneState.Error, other == Owner
+                        ? "O monitor anterior ainda está desligando. Tente de novo"
+                        : $"A segunda tela está em uso no {other}");
+                },
                 token),
             video,
             log);
-        return failure ?? (reason == LinkEndReason.Timeout
-            ? new PhoneStatus(PhoneState.Error, "O celular parou de responder")
-            : new PhoneStatus(PhoneState.Closed));
+        // Ao sair da tela o app se despede (BYE); conexão fechada sem isso é falha dele.
+        return failure ?? reason switch
+        {
+            LinkEndReason.Timeout => new PhoneStatus(PhoneState.Error, "O celular parou de responder"),
+            LinkEndReason.Closed => new PhoneStatus(PhoneState.Error, "O app parou no celular. Desligue e ligue de novo"),
+            _ => new PhoneStatus(PhoneState.Closed),
+        };
     }
 
     /// <summary>
@@ -164,14 +186,23 @@ public sealed class AndroidScreenSession(
         limit.CancelAfter(OpenLimit);
         var ready = new byte[1];
         var reading = stream.ReadExactlyAsync(ready, limit.Token).AsTask();
-        if (await Task.WhenAny(reading, Task.Delay(UnlockHint, ct)) != reading)
+        var asked = await Task.WhenAny(reading, Task.Delay(UnlockHint, ct)) != reading;
+        if (asked)
         {
             report(new PhoneStatus(PhoneState.Opening, "Desbloqueie o celular"));
         }
         try
         {
             await reading;
-            return ready[0] == Ready ? true : throw new InvalidDataException("resposta inesperada do app");
+            if (ready[0] != Ready)
+            {
+                throw new InvalidDataException("resposta inesperada do app");
+            }
+            if (asked)
+            {
+                report(new PhoneStatus(PhoneState.Opening));
+            }
+            return true;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

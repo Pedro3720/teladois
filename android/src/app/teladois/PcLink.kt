@@ -47,11 +47,13 @@ object PcLink {
         if (screen === target) screen = null
     }
 
-    /** Um código novo encerra a conexão anterior. */
+    /**
+     * Vale para a próxima conexão e não derruba a atual: qualquer app do celular consegue abrir a tela com um código, e o PC
+     * sempre fecha a conexão antiga antes de pedir outra.
+     */
     @Synchronized
     fun open(newCode: ByteArray) {
         code = newCode
-        current?.let(::closeQuietly)
     }
 
     @Synchronized

@@ -193,6 +193,12 @@ O projeto tem um grafo de conhecimento em `graphify-out/` (código pela AST + sp
 - Achados no aparelho (corrigidos): raio de "carregando" herdava o tamanho do anel; vídeos longos mostravam `123:45` em vez de `2:03:45`.
 - Falta: o 2º celular Android (ainda não apareceu no adb); temperatura depende de permitir a localização no app.
 
+**Etapa 7b: segunda tela no Android (2026-12-22, PC `D:\Projetos\TelaDois`)**, branch **`etapa-7b-android-tela`**. Spec `docs/superpowers/specs/2026-12-21-etapa-7b-android-segunda-tela-design.md`, plano `docs/superpowers/plans/2026-12-21-etapa-7b2-segunda-tela-android.md`, medições `docs/medicoes/2026-12-22-segunda-tela-android.md`.
+- Decisões do usuário: app próprio (APK), só tela e sem toque, um celular por vez a 60 quadros por segundo, só pelo cabo.
+- Pronto e testado no Galaxy A54 e no A12 com a versão 3 do app: cerca de 60 imagens por segundo e atraso de 50 a 60 ms. Revisão final feita e corrigida (reinício da captura segue o monitor virtual e desiste após 8 falhas; compressão escolhida depois de uma travada não fica guardada).
+- Falta: instalar e conferir a versão 4 do app nos dois celulares; 7b-3 (linhas por celular no cartão da Central); 7c (iPhone pelo Safari). Nada foi para o `main`.
+- Limites conhecidos: ligar com a tela do PC apagada falha, porque o `ddagrab` não entrega imagem; se a captura falhar por cerca de 30 s seguidos, é preciso ligar de novo.
+
 **Melhorias planejadas (2026-10-22):** relógio igual ao StandBy original, ~~kit de instalação~~ (feito na Etapa 6a) e versão Android, com estimativas e perguntas em aberto em `melhorias/melhorias-planejadas.pdf` (fonte: `melhorias/melhorias-planejadas.html`). Ordem recomendada do que falta: relógio → fim da 5d → Android.
 
 **Próximos passos**

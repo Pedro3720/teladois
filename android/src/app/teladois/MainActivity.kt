@@ -67,6 +67,7 @@ class MainActivity : Activity(), PcScreen {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        PcLink.start() // recomeça se a escuta falhou
         use(intent)
     }
 

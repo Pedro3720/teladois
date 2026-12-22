@@ -145,4 +145,20 @@ public class AdbBridgeTests
         Assert.All(runner.Calls, c => Assert.Equal("start-server", c));
         Assert.Equal(AndroidLinkKind.Waiting, bridge.Status.Kind);
     }
+
+    [Fact]
+    public async Task Sem_o_modelo_o_registro_nao_mostra_o_serial()
+    {
+        await using var server = new FakeAdbServer();
+        var log = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var bridge = new AdbBridge(new FakeAdbRunner(), new AdbServerClient(server.Endpoint), 7101, log.Enqueue);
+        using var cts = new CancellationTokenSource();
+        var running = bridge.RunAsync(cts.Token);
+        server.Push("SERIAL0A54\tdevice\n");
+        await WaitForAsync(bridge, s => s.Kind == AndroidLinkKind.Connected);
+        Assert.Contains(log, line => line.Contains("painel ligado no celular"));
+        Assert.DoesNotContain(log, line => line.Contains("SERIAL0A54"));
+        await cts.CancelAsync();
+        await running;
+    }
 }

@@ -697,4 +697,35 @@ public class VideoFeedFactoryTests
         Assert.Equal(VideoKind.Mirror, feed!.Kind);
         Assert.Contains($"o monitor virtual {monitor.Device} continua no desktop depois de desligar", log);
     }
+
+    /// <summary>Ligar ou desligar um monitor muda a ordem na DXGI: reiniciar com o número antigo mostraria outro monitor.</summary>
+    [Fact]
+    public async Task RestartFollowsTheVirtualMonitorToItsNewIndex()
+    {
+        var monitor = new FakeVirtualMonitor { AvailableModes = [] };
+        var moved = false;
+        var captures = 0;
+        var restarted = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new FakeProcessRunner(args =>
+        {
+            if (args.Contains("-frames:v"))
+            {
+                return new FakeProcess(0);
+            }
+            if (Interlocked.Increment(ref captures) == 1)
+            {
+                Volatile.Write(ref moved, true);
+                return new FakeProcess(1, AccessUnitReaderTests.Fixture());
+            }
+            restarted.TrySetResult(string.Join(' ', args));
+            return new FakeProcess(0, hangs: true, stream: new BlockingStream());
+        });
+        var factory = new VideoFeedFactory("ffmpeg", runner,
+            () => !monitor.Attached ? [Main] : Volatile.Read(ref moved) ? [Main, Side, Virtual with { OutputIndex = 5 }] : [Main, Virtual],
+            () => null, _ => { }, monitor);
+
+        await using var feed = await factory.OpenAsync(new HelloInfo(1, 1600, 720), VideoTarget.Android(() => { }), CancellationToken.None);
+
+        Assert.Contains("output_idx=5:", await restarted.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
 }

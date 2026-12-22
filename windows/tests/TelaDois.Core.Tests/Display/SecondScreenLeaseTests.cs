@@ -66,7 +66,7 @@ public class SecondScreenLeaseTests
     }
 
     [Fact]
-    public async Task Descarte_travado_nao_prende_para_sempre()
+    public async Task Descarte_travado_recusa_depois_do_prazo_em_vez_de_esperar_para_sempre()
     {
         var lease = new SecondScreenLease { Wait = TimeSpan.FromMilliseconds(50) };
         _ = await lease.OpenAsync("Android", Opens(new FakeVideoFeed()), NotBusy, CancellationToken.None);

@@ -78,4 +78,4 @@ Resultado: cerca de 60 ms. **Dentro da meta de 80 ms** em 4 das 5 fotos mesmo na
 
 ## Tamanho do texto
 
-Pendente: confirmar se está confortável em cada celular.
+Aprovado pelo Pedro nos dois celulares, nos tamanhos iniciais: 1338x618 no A54 e 1334x600 no A12.

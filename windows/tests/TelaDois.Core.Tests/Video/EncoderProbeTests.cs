@@ -107,4 +107,18 @@ public class EncoderProbeTests
         Assert.Single(runner.Started);
         Assert.Equal(1, runner.Disposed);
     }
+
+    /// <summary>Um candidato que travou (tela do PC apagada) pode funcionar depois: o pior escolhido no lugar dele não fica guardado.</summary>
+    [Fact]
+    public async Task ChoiceAfterAHungProbeIsNotKept()
+    {
+        var calls = 0;
+        var runner = new FakeProcessRunner(_ => new FakeProcess(0, hangs: Interlocked.Increment(ref calls) <= 2));
+        var probe = new EncoderProbe(runner, "ffmpeg", _ => { }) { ProbeTimeout = TimeSpan.FromMilliseconds(50) };
+
+        Assert.Equal(EncoderProfiles.Candidates[2], await probe.ChooseAsync(0, CancellationToken.None));
+        Assert.Equal(EncoderProfiles.Candidates[0], await probe.ChooseAsync(0, CancellationToken.None));
+        Assert.Equal(EncoderProfiles.Candidates[0], await probe.ChooseAsync(0, CancellationToken.None));
+        Assert.Equal(4, runner.Started.Count);
+    }
 }

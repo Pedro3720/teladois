@@ -11,7 +11,7 @@ public interface IAdbRunner
 
 /// <summary>
 /// Roda o adb sem redirecionar nada: o <c>adb start-server</c> deixa o servidor rodando com as saídas herdadas, então
-/// esperar por elas travaria. Estourando o tempo, só para de esperar (matar a árvore derrubaria o servidor do ADB).
+/// esperar por elas travaria. Estourando o tempo ou cancelado, encerra só o comando (encerrar a árvore derrubaria o servidor).
 /// </summary>
 public sealed class SystemAdbRunner(string adbPath, TimeSpan? limit = null) : IAdbRunner
 {
@@ -33,7 +33,15 @@ public sealed class SystemAdbRunner(string adbPath, TimeSpan? limit = null) : IA
             }
             using var waiting = CancellationTokenSource.CreateLinkedTokenSource(ct);
             waiting.CancelAfter(_limit);
-            await process.WaitForExitAsync(waiting.Token);
+            try
+            {
+                await process.WaitForExitAsync(waiting.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill();
+                throw;
+            }
             return process.ExitCode;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)

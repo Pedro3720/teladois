@@ -159,7 +159,7 @@ public class AndroidScreenSessionTests
         await using var phone = new FakeAdbPhone(app: App());
         var feed = new FakeVideoFeed();
         feed.End();
-        Assert.Equal(PhoneState.Error, (await RunAsync(Create(phone, _ => feed))).State);
+        Assert.StartsWith("A imagem parou", (await RunAsync(Create(phone, _ => feed))).Message);
         Assert.True(feed.Disposed);
         Assert.Null(_lease.Holder);
     }
@@ -187,5 +187,64 @@ public class AndroidScreenSessionTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running.WaitAsync(TimeSpan.FromSeconds(10)));
         Assert.True(feed.Disposed);
         Assert.Null(_lease.Holder);
+    }
+
+    [Fact]
+    public async Task Video_que_nunca_comeca_nao_diz_que_parou()
+    {
+        await using var phone = new FakeAdbPhone(app: App());
+        Assert.StartsWith("A imagem não começou", (await RunAsync(Create(phone, _ => null))).Message);
+    }
+
+    [Fact]
+    public async Task App_que_cai_sem_se_despedir_e_erro_e_nao_app_fechado()
+    {
+        await using var phone = new FakeAdbPhone(app: async (stream, code, ct) =>
+        {
+            await stream.WriteAsync(code, ct);
+            await stream.WriteAsync(new byte[] { 1 }, ct);
+            await stream.WriteAsync(LinkMessages.Hello(2340, 1080).Encode(), ct);
+            var reader = new LinkFrameReader(stream);
+            while (await reader.NextAsync(ct) is { } frame && frame.MessageType != LinkMessageType.Video)
+            {
+            }
+        });
+        Assert.Equal(new PhoneStatus(PhoneState.Error, "O app parou no celular. Desligue e ligue de novo"), await RunAsync(Create(phone)));
+    }
+
+    [Fact]
+    public async Task Pedido_de_desbloqueio_sai_assim_que_desbloqueia()
+    {
+        var app = App(byeAfterVideo: true);
+        await using var phone = new FakeAdbPhone(app: async (stream, code, ct) =>
+        {
+            await stream.WriteAsync(code, ct);
+            await Task.Delay(300, ct);
+            await app(stream, [], ct);
+        });
+        await RunAsync(Create(phone));
+        Assert.Equal([null, "Desbloqueie o celular", null], _reports.Where(r => r.State == PhoneState.Opening).Select(r => r.Message));
+    }
+
+    [Fact]
+    public async Task Celular_que_nao_responde_ao_abrir_o_app_tem_prazo()
+    {
+        await using var phone = new FakeAdbPhone(_ =>
+        {
+            Thread.Sleep(2000);
+            return "";
+        });
+        Assert.Equal("O celular não respondeu", (await RunAsync(Create(phone))).Message);
+    }
+
+    [Fact]
+    public async Task Monitor_ainda_saindo_nao_diz_que_esta_em_uso_no_proprio_Android()
+    {
+        var lease = new SecondScreenLease { Wait = TimeSpan.FromMilliseconds(50) };
+        await using var stuck = await lease.OpenAsync(AndroidScreenSession.Owner, _ => Task.FromResult<IVideoFeed?>(new FakeVideoFeed()), _ => { }, _cts.Token);
+        await using var phone = new FakeAdbPhone(app: App());
+        var session = new AndroidScreenSession(new AdbServerClient(phone.Endpoint), lease, (_, _, _) => throw new InvalidOperationException("abriu"), Fast, _log.Enqueue);
+        Assert.Equal("O monitor anterior ainda está desligando. Tente de novo", (await RunAsync(session)).Message);
+        Assert.Contains(_log, line => line.Contains("não soltou o monitor"));
     }
 }

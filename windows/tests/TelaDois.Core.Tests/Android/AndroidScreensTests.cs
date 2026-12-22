@@ -279,4 +279,13 @@ public sealed class AndroidScreensTests : IAsyncLifetime
         Assert.False(_screens.Install(A54.Serial));
         Assert.Empty(_saved);
     }
+
+    [Theory]
+    [InlineData("192.0.2.10:5555")]
+    [InlineData("adb-SERIAL0A54-AbCdEf._adb-tls-connect._tcp")]
+    public void Celular_sem_fio_nao_aparece(string serial)
+    {
+        _screens.UpdateDevices([A12, A54 with { Serial = serial }]);
+        Assert.Equal([A12.Serial], _screens.Phones().Select(p => p.Id));
+    }
 }

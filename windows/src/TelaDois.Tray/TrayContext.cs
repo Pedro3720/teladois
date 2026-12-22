@@ -163,7 +163,11 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
 
         var service = new UsbTunnelService(new UsbmuxClient(UsbmuxClient.DefaultEndpoint), LinkSessionOptions.Default, _log.Write,
             (hello, ct) => _lease.OpenAsync("iPhone", open => video.OpenAsync(hello, open),
-                other => _log.Write($"a segunda tela está em uso no {other}: o iPhone fica no relógio"), ct), _monitor);
+                other =>
+                {
+                    _log.Write($"a segunda tela está em uso no {other}: o iPhone fica no relógio");
+                    PostToUi(() => _icon.ShowBalloonTip(5000, "TelaDois", $"A segunda tela está em uso no {other}. Desligue-a para usar o iPhone.", ToolTipIcon.Info));
+                }, ct), _monitor);
         service.StatusChanged += status => PostToUi(() => Show(status));
         // O desligamento de abrir termina antes do túnel começar: senão ele desativaria o dispositivo no meio de uma
         // sessão (iPhone já plugado e monitor que sobrou ativo: o PowerOnAsync da sessão acharia o monitor e seguiria).
@@ -187,28 +191,14 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
     }
 
     /// <summary>
-    /// Painel do Android: mídia do Windows, servidor em localhost:7101 e ponte com o ADB. Roda numa tarefa de fundo;
-    /// nunca lança (o motivo de cada falha vai ao registro e ao menu).
+    /// Painel do Android, ponte com o ADB e segunda tela. Roda numa tarefa de fundo; nunca lança (o motivo de cada falha
+    /// vai ao registro e ao menu). A segunda tela não depende do painel: continua sem ele.
     /// </summary>
     private async Task RunAndroidAsync(CancellationToken ct)
     {
         try
         {
-            _media = await WindowsMediaSource.CreateAsync(_log.Write);
-            var hub = new MediaHub(_media, _log.Write);
-            _panel = new PanelServer(PanelServer.DefaultPort, Path.Combine(AppContext.BaseDirectory, "web"), hub, _log.Write);
-            try
-            {
-                _panel.Start();
-                _log.Write($"painel do Android em http://localhost:{PanelServer.DefaultPort}/");
-            }
-            catch (HttpListenerException e)
-            {
-                _log.Write($"painel do Android indisponível: porta {PanelServer.DefaultPort} em uso ({e.Message})");
-                _androidStatus = null;
-                PostToUi(() => _androidItem.Text = $"Android: porta {PanelServer.DefaultPort} em uso");
-                return;
-            }
+            var panel = await StartPanelAsync();
             var adb = AdbLocator.Find(_settings.AdbPath);
             _log.Write(adb is null ? "adb: não encontrado" : $"adb: {adb}");
             var client = new AdbServerClient(AdbServerClient.DefaultEndpoint);
@@ -219,24 +209,72 @@ internal sealed class TrayContext : ApplicationContext, ICommandTarget
                 bridge.DevicesChanged += screens.UpdateDevices;
                 _screens = screens;
             }
-            bridge.StatusChanged += status =>
+            if (panel)
             {
-                _androidStatus = status;
-                PostToUi(() => _androidItem.Text = status.Text);
-            };
-            _androidStatus = bridge.Status;
-            PostToUi(() => _androidItem.Text = bridge.Status.Text);
-            await Task.WhenAll(bridge.RunAsync(ct), RunScreensAsync(screens, ct));
+                bridge.StatusChanged += status =>
+                {
+                    _androidStatus = status;
+                    PostToUi(() => _androidItem.Text = status.Text);
+                };
+                _androidStatus = bridge.Status;
+                PostToUi(() => _androidItem.Text = bridge.Status.Text);
+            }
+            await Task.WhenAll(RunBridgeAsync(bridge, screens, ct), RunScreensAsync(screens, ct));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
         }
         catch (Exception e)
         {
-            _log.Write($"painel do Android parou: {e.Message}");
-            _androidStatus = null;
-            PostToUi(() => _androidItem.Text = "Android: parado (veja o registro)");
+            AndroidStopped(e);
         }
+    }
+
+    /// <summary><c>false</c> = sem painel (motivo no registro e no menu).</summary>
+    private async Task<bool> StartPanelAsync()
+    {
+        try
+        {
+            _media = await WindowsMediaSource.CreateAsync(_log.Write);
+            var hub = new MediaHub(_media, _log.Write);
+            _panel = new PanelServer(PanelServer.DefaultPort, Path.Combine(AppContext.BaseDirectory, "web"), hub, _log.Write);
+            _panel.Start();
+            _log.Write($"painel do Android em http://localhost:{PanelServer.DefaultPort}/");
+            return true;
+        }
+        catch (HttpListenerException e)
+        {
+            _log.Write($"painel do Android indisponível: porta {PanelServer.DefaultPort} em uso ({e.Message})");
+            PostToUi(() => _androidItem.Text = $"Android: porta {PanelServer.DefaultPort} em uso");
+        }
+        catch (Exception e)
+        {
+            _log.Write($"painel do Android indisponível: {e.Message}");
+            PostToUi(() => _androidItem.Text = "Android: painel indisponível (veja o registro)");
+        }
+        _androidStatus = null;
+        return false;
+    }
+
+    /// <summary>Uma falha da ponte aparece na hora: a tarefa da segunda tela só termina ao sair e a esconderia.</summary>
+    private async Task RunBridgeAsync(AdbBridge bridge, AndroidScreens? screens, CancellationToken ct)
+    {
+        try
+        {
+            await bridge.RunAsync(ct);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            AndroidStopped(e);
+            screens?.UpdateDevices([]);
+        }
+    }
+
+    private void AndroidStopped(Exception e)
+    {
+        _log.Write($"conexão com o Android parou: {e.Message}");
+        _androidStatus = null;
+        PostToUi(() => _androidItem.Text = "Android: parado (veja o registro)");
     }
 
     private AndroidScreens CreateScreens(string adb, AdbServerClient client)

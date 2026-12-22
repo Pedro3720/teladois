@@ -103,12 +103,12 @@ public sealed class AdbBridge
                 var code = await _runner!.RunAsync(["-s", device.Serial, "reverse", $"tcp:{_port}", $"tcp:{_port}"], ct);
                 if (code != 0)
                 {
-                    _log($"adb: reverse falhou no {device.Model ?? device.Serial} (código {code})");
+                    _log($"adb: reverse falhou no {device.Model ?? "celular"} (código {code})");
                     Consider(new AndroidStatus(AndroidLinkKind.ReverseFailed, device.Model));
                     continue;
                 }
                 _reversed.Add(device.Serial);
-                _log($"adb: painel ligado no {device.Model ?? device.Serial} (reverse tcp:{_port})");
+                _log($"adb: painel ligado no {device.Model ?? "celular"} (reverse tcp:{_port})");
             }
             Consider(new AndroidStatus(AndroidLinkKind.Connected, device.Model));
         }

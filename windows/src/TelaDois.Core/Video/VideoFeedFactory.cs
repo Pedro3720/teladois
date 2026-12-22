@@ -130,7 +130,8 @@ public sealed class VideoFeedFactory(
     /// falha nesta saída), o perfil guardado é esquecido: a próxima abertura sonda de novo. O CONFIG leva o tamanho
     /// codificado (par, se o perfil corta), não o do monitor.
     /// </summary>
-    private FfmpegCapture Capture(EncoderProbe probe, string ffmpeg, EncoderProfile profile, DisplayOutput output)
+    private FfmpegCapture Capture(EncoderProbe probe, string ffmpeg, EncoderProfile profile, DisplayOutput output,
+        Func<IReadOnlyList<string>?>? restartArguments = null, int? giveUpAfter = null)
     {
         var (width, height) = profile.EncodedSize(output.Width, output.Height);
         return new(runner, ffmpeg, FfmpegArguments.ForMonitor(profile, output.OutputIndex, Fps),
@@ -141,8 +142,26 @@ public sealed class VideoFeedFactory(
                 {
                     log($"a captura com {profile.Id} terminou sem nenhuma imagem: a próxima conexão testa as compressões de novo");
                 }
-            });
+            },
+            restartArguments: restartArguments, giveUpAfter: giveUpAfter);
     }
+
+    /// <summary>
+    /// O número do monitor na DXGI muda quando outro liga ou desliga: reiniciar com o antigo mostraria outro monitor. Se o
+    /// monitor virtual não está na lista, não captura nada.
+    /// </summary>
+    private IReadOnlyList<string>? ArgumentsFor(EncoderProfile profile, string device)
+    {
+        if (FindOutput(device) is { } output)
+        {
+            return FfmpegArguments.ForMonitor(profile, output.OutputIndex, Fps);
+        }
+        log($"o monitor virtual {device} não está na DXGI: nada foi capturado");
+        return null;
+    }
+
+    private DisplayOutput? FindOutput(string device) =>
+        displays().FirstOrDefault(o => string.Equals(o.DeviceName, device, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Liga o monitor virtual (já ativado) e captura ele; <c>null</c> para cair em Duplicar (motivo no log). Em qualquer
@@ -192,7 +211,7 @@ public sealed class VideoFeedFactory(
             ReportScale(monitor, device, target);
             var profile = await probe.ChooseAsync(output.OutputIndex, ct);
             log($"estendendo para o {target.Name}: {device} ({output.Width}×{output.Height}) com {profile.Id}");
-            return new VirtualMonitorFeed(Capture(probe, ffmpeg, profile, output), monitor, device, log);
+            return new VirtualMonitorFeed(Capture(probe, ffmpeg, profile, output, () => ArgumentsFor(profile, device), target.GiveUpAfter), monitor, device, log);
         }
         catch
         {
@@ -296,7 +315,7 @@ public sealed class VideoFeedFactory(
         var waited = Stopwatch.StartNew();
         while (true)
         {
-            if (displays().FirstOrDefault(o => string.Equals(o.DeviceName, device, StringComparison.OrdinalIgnoreCase)) is { } output)
+            if (FindOutput(device) is { } output)
             {
                 return output;
             }

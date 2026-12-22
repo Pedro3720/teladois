@@ -63,7 +63,7 @@ public sealed class AndroidScreens(
         var added = new List<Phone>();
         Change(() =>
         {
-            var listed = devices.Where(d => d.State is AdbDeviceState.Device or AdbDeviceState.Unauthorized).ToList();
+            var listed = devices.Where(d => (d.State is AdbDeviceState.Device or AdbDeviceState.Unauthorized) && !IsWireless(d.Serial)).ToList();
             _phones.RemoveAll(p => !listed.Any(d => d.Serial == p.Device.Serial && d.State == p.Device.State));
             foreach (var device in listed.Where(d => _phones.All(p => p.Device.Serial != d.Serial)))
             {
@@ -313,6 +313,9 @@ public sealed class AndroidScreens(
         using var limit = new CancellationTokenSource(CheckLimit);
         return await app.InstalledVersionAsync(phone.Device.Serial, limit.Token);
     }
+
+    /// <summary>Depuração sem fio (<c>endereço:porta</c> ou o nome do serviço na rede): a segunda tela é só pelo cabo.</summary>
+    private static bool IsWireless(string serial) => serial.Contains(':') || serial.Contains("._adb-tls-connect", StringComparison.Ordinal);
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
