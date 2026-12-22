@@ -1,0 +1,29 @@
+name: android-build
+on:
+  push:
+    branches: [main, "etapa-*"]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Montar o APK
+        run: bash android/montar.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TelaDois-apk
+          path: android/build/saida/
+          if-no-files-found: error
