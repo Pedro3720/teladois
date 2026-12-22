@@ -62,3 +62,5 @@ Thumbs.db
 
 # App Android (android/montar.sh)
 /android/build/
+# App assinado, pronto para acompanhar o TelaDois (tools/android/assinar.sh)
+/android/pronto/
