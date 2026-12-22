@@ -6,7 +6,7 @@ test.beforeEach(async () => { pc = await startFakePc(); });
 test.afterEach(async () => { await pc.close(); });
 
 const open = (page, extra = '') => page.goto(`/?temp=20&sw=0&ws=${encodeURIComponent(pc.url)}${extra}`);
-const showMusic = (page) => page.getByTestId('pages').evaluate((el) => { el.style.scrollBehavior = 'auto'; el.scrollLeft = el.clientWidth; });
+const showMusic = (page) => page.getByTestId('page-music').evaluate((el) => el.parentElement.scrollTo({ left: el.offsetLeft, behavior: 'instant' }));
 
 test('conecta ao PC e mostra "Nada tocando no PC"', async ({ page }) => {
   await open(page);

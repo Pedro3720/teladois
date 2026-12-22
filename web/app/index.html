@@ -13,6 +13,22 @@
   <main class="rest" data-testid="rest">
     <div class="pages" data-testid="pages">
 
+      <section class="page page-day" aria-label="Meu dia" data-testid="page-day">
+        <div class="day-next">
+          <p class="day-meta" data-testid="day-meta" hidden></p>
+          <h2 class="day-title" data-testid="day-title" hidden></h2>
+          <p class="day-hour" data-testid="day-hour" hidden></p>
+          <p class="day-after" data-testid="day-after" hidden></p>
+        </div>
+        <div class="day-list">
+          <h3 class="day-heading">Pendentes</h3>
+          <ul data-testid="day-tasks"></ul>
+          <p class="day-meta" data-testid="day-more" hidden></p>
+          <p class="day-meta" data-testid="day-no-tasks" hidden></p>
+        </div>
+        <p class="day-notice" data-testid="day-notice" role="status" hidden></p>
+      </section>
+
       <section class="page page-clock" aria-label="Relógio" data-testid="page-clock">
         <header class="top">
           <p class="date"><span data-testid="date"></span><span class="temp" data-testid="temp" hidden></span></p>
@@ -26,6 +42,7 @@
           </div>
         </header>
         <div class="clock" data-testid="clock" aria-live="off"><span data-testid="clock-hh">00</span>:<span data-testid="clock-mm">00</span></div>
+        <p class="next-event" data-testid="next-event" hidden>Próximo: <span data-testid="next-event-text"></span></p>
       </section>
 
       <section class="page page-music" aria-label="Música" data-testid="page-music">
@@ -64,7 +81,7 @@
     </div>
 
     <nav class="dots" aria-hidden="true">
-      <span class="dot is-active" data-dot="0"></span><span class="dot" data-dot="1"></span>
+      <span class="dot" data-dot="day"></span><span class="dot is-active" data-dot="clock"></span><span class="dot" data-dot="music"></span>
     </nav>
   </main>
 

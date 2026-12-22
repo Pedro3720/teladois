@@ -72,7 +72,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; bo
 /* ---------- Relógio ---------- */
 .page-clock {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
   padding: max(env(safe-area-inset-top), 9dvh) max(env(safe-area-inset-right), 6.5vw) 9dvh max(env(safe-area-inset-left), 6.5vw);
 }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 4vw; font-size: 6.4dvh; font-weight: 600; line-height: 1.2; }
@@ -94,6 +94,34 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; bo
   font-size: min(29vw, 63dvh); font-weight: 600; line-height: 1; letter-spacing: -.045em;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
+
+.next-event { margin: 0; min-width: 0; font-size: 5.8dvh; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next-event span { color: var(--ink); }
+
+/* ---------- Meu dia ---------- */
+.page-day {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 5vw;
+  padding: 10dvh max(env(safe-area-inset-right), 6.5vw) 12dvh max(env(safe-area-inset-left), 6.5vw);
+}
+.page-day :where(p, h2, h3, ul) { margin: 0; padding: 0; }
+.day-next { display: flex; flex-direction: column; min-width: 0; }
+.day-meta, .day-heading, .day-after { font-size: 5.5dvh; font-weight: 400; line-height: 1.3; color: var(--muted); }
+.day-title {
+  margin-top: 2dvh; padding-bottom: .12em; font-size: 14dvh; font-weight: 600; line-height: 1.1; letter-spacing: -.03em; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.day-hour { margin-top: 2.5dvh; font-size: 8.9dvh; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.day-after { margin-top: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-list { min-width: 0; }
+.day-list ul { margin-top: 1.5dvh; list-style: none; }
+.day-list li {
+  position: relative; padding: 2.6dvh 0 2.6dvh 8dvh; font-size: 5.8dvh; font-weight: 600; line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.day-list li::before { content: ""; position: absolute; left: 0; top: 50%; width: 5dvh; height: 5dvh; translate: 0 -50%; border: 2px solid #6b6c73; border-radius: 50%; }
+.day-notice { position: absolute; right: 6.5vw; bottom: 4dvh; font-size: 4.2dvh; color: var(--muted); }
+.is-empty .day-next, .is-empty .day-list { visibility: hidden; }
+.is-empty .day-notice { inset: 0; display: grid; place-content: center; font-size: 7dvh; font-weight: 600; }
 
 /* ---------- Música ---------- */
 .page-music { display: grid; grid-template-columns: 100dvh minmax(0, 1fr); padding: 0; }
@@ -141,7 +169,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; bo
 [hidden] { display: none !important; }
 body:not(.has-media) .controls { visibility: hidden; }
 /* Sem o PC: só o relógio. */
-.is-offline .page-music, .is-offline .dots { display: none; }
+.is-offline .page-day, .is-offline .page-music, .is-offline .dots { display: none; }
 
 /* ---------- Retrato: pedir para girar ---------- */
 .rotate { display: none; }

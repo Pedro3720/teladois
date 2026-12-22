@@ -9,9 +9,14 @@ export async function startFakePc() {
     url: `ws://127.0.0.1:${wss.address().port}/ws`,
     received: [],
     state: null,
+    day: null,
     connections: () => sockets.size,
     send(msg) {
       fake.state = msg;
+      for (const s of sockets) s.send(JSON.stringify(msg));
+    },
+    sendDay(msg) {
+      fake.day = msg;
       for (const s of sockets) s.send(JSON.stringify(msg));
     },
     dropAll() { for (const s of sockets) s.terminate(); },
@@ -23,6 +28,7 @@ export async function startFakePc() {
     ws.on('close', () => sockets.delete(ws));
     ws.send(JSON.stringify({ type: 'hello', version: 1 }));
     if (fake.state) ws.send(JSON.stringify(fake.state));
+    if (fake.day) ws.send(JSON.stringify(fake.day));
   });
   return fake;
 }
