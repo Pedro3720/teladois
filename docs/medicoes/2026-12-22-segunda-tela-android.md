@@ -29,9 +29,9 @@ Meta: média de pelo menos 55 imagens por segundo na tela, um celular por vez. "
 | 2. Ligar o A54 e usar o monitor | Passou |
 | 3. Trocar do A54 para o A12 | Passou |
 | 4. Tirar e recolocar o cabo | Passou duas vezes: o monitor some em menos de 1 s e a imagem volta sozinha em menos de 2 s depois de o celular reconectar |
-| 5. Fechar o app no celular e reabrir | Passou 3 de 3 vezes, em 2,5 s, com a tela do PC acesa. Feito pelo canal de comandos; falta conferir pelo menu |
-| 6. Ligar com o celular bloqueado | Parcial: pede para desbloquear e desiste em 20 s. Falta desbloquear durante a espera |
-| 7. Webcam pela Central no outro celular | Pendente |
+| 5. Fechar o app no celular e reabrir | Passou 3 de 3 vezes, em 2,5 s, com a tela do PC acesa (pelo canal de comandos). Clicar no celular pelo menu também funcionou, nos testes 3 e 6 |
+| 6. Ligar com o celular bloqueado | Passou no A12: o menu pediu para desbloquear e a imagem apareceu sozinha depois. O A54 está sem bloqueio de tela e liga direto, mesmo com a tela apagada |
+| 7. Webcam pela Central no outro celular | Passou: webcam no A54 e segunda tela no A12 por 50 s, com 60,7 imagens por segundo na tela e nenhuma pulada |
 | 8. Sair sem sobrar monitor virtual | Passou: nenhum processo e só o monitor físico no Windows |
 
 Os seriais dos dois celulares não aparecem no registro desde a abertura desta versão.
@@ -49,7 +49,32 @@ Mexer no mouse ou no teclado acende a tela, então quem está no PC não deve en
 
 ## Atraso
 
-Pendente: 5 fotos por celular. Metas: até 80 ms no A54 e até 120 ms no A12.
+Metas: até 80 ms no A54 e até 120 ms no A12. Cronômetro atravessando a divisa entre os dois monitores, fotografado por outra câmera. Muitas fotos pegam duas imagens sobrepostas, por isso a tabela mostra as leituras possíveis; a precisão é de uma imagem (17 ms). O pior caso usa a leitura mais nova do PC e a mais antiga do celular.
+
+### Galaxy A12, com a webcam ligada no A54
+
+| Foto | PC | Celular | Pior caso |
+| --- | --- | --- | --- |
+| 1 | 200 / 217 | 150 / 167 | 67 ms |
+| 2 | 783 | 717 / 733 | 66 ms |
+| 3 | 567 | 500 | 67 ms |
+| 4 | 583 / 600 / 617 | 550 / 567 | 67 ms |
+| 5 | 733 | 683 / 700 | 50 ms |
+| 6 | 467 / 483 | 417 / 433 | 66 ms |
+
+Resultado: cerca de 50 ms, 67 ms no pior caso. **Dentro da meta.**
+
+### Galaxy A54, com a webcam desligada
+
+| Foto | PC | Celular | Pior caso |
+| --- | --- | --- | --- |
+| 1 | 283 / 300 | 217 / 233 | 83 ms |
+| 2 | 500 / 517 | 450 | 67 ms |
+| 3 | 483 | 417 | 66 ms |
+| 4 | 750 / 767 | 700 | 67 ms |
+| 5 | 050 | 000 / 017 | 50 ms |
+
+Resultado: cerca de 60 ms. **Dentro da meta de 80 ms** em 4 das 5 fotos mesmo na leitura mais pessimista; na outra ela dá 83 ms, e a leitura mais nítida dá 66 ms.
 
 ## Tamanho do texto
 
