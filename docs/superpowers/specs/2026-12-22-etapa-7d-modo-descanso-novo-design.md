@@ -1,6 +1,6 @@
 # Etapa 7d: modo descanso novo, Meu dia e vídeo do podcast (design)
 
-- **Data:** 22/12/2026. **Estado:** visual aprovado pelo Pedro; texto aguardando a conferência dele.
+- **Data:** 22/12/2026. **Estado:** visual aprovado pelo Pedro; texto conferido e aprovado em 22/12/2026.
 - **Repositórios:** TelaDois (painel web, PC e app Android) e Zênite (chave e rota de leitura).
 - **Ordem:** 7d-1 visual e pulo de 15 s; 7d-2 Meu dia com o Zênite; 7d-3 vídeo do podcast. Cada parte tem plano, testes e uso próprios.
 
