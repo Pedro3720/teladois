@@ -18,7 +18,7 @@ public sealed record EncoderProfile(string Id, string Codec, string Filter, IRea
     }
 
     private bool CropsToEven =>
-        Filter.Contains(EncoderProfiles.EvenCrop, StringComparison.Ordinal) || Filter.Contains(EncoderProfiles.QsvEvenCrop, StringComparison.Ordinal);
+        Filter.Contains(EncoderProfiles.EvenCrop, StringComparison.Ordinal) || Filter.Contains(EncoderProfiles.AmfVpp, StringComparison.Ordinal) || Filter.Contains(EncoderProfiles.QsvEvenCrop, StringComparison.Ordinal);
 
     /// <summary>
     /// O filtro do perfil com <see cref="EncodeSettings.ScaleTo"/> aplicado: <c>vpp_qsv</c> ganha <c>:w=:h=</c>; os
@@ -87,6 +87,12 @@ public static class EncoderProfiles
     /// </summary>
     public const string QsvEvenCrop = "vpp_qsv=cw=trunc(iw/2)*2:ch=trunc(ih/2)*2";
 
+    /// <summary>
+    /// Converte para NV12 e ajusta para lados pares dentro da placa AMD (redimensiona no máximo 1 linha e 1 coluna). Medido em 2026-12-21 (Ryzen 5 5600G, FFmpeg 9): o
+    /// h264_amf recusa a textura do ddagrab direto (SubmitInput, erro 18) em qualquer tamanho, e aceita a do vpp_amf.
+    /// </summary>
+    public const string AmfVpp = "vpp_amf=w=trunc(iw/2)*2:h=trunc(ih/2)*2:format=nv12";
+
     private const string Download = "hwdownload,format=bgra," + EvenCrop;
 
     /// <summary>
@@ -98,6 +104,7 @@ public static class EncoderProfiles
     public static IReadOnlyList<EncoderProfile> Candidates { get; } =
     [
         new("amf-d3d11", "h264_amf", "", ["-usage", "ultralowlatency"]),
+        new("amf-vpp", "h264_amf", AmfVpp, ["-usage", "ultralowlatency"]),
         new("amf-download", "h264_amf", Download + ",format=nv12", []),
         // -preset veryfast: provisório, cortou o p95 de rolagem/vídeo de ~240 ms para 65/53 ms sem perder resolução (docs/medicoes/2026-10-21-bancada-5d.md).
         new("qsv-hwmap", "h264_qsv", "hwmap=derive_device=qsv,format=qsv," + QsvEvenCrop, ["-low_power", "0", "-look_ahead", "0", "-async_depth", "1", "-preset", "veryfast"]),

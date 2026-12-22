@@ -9,7 +9,7 @@ public class FfmpegArgumentsTests
     [Fact]
     public void CandidatesFollowSpecOrder() =>
         Assert.Equal(
-            new[] { "h264_amf", "h264_amf", "h264_qsv", "h264_qsv", "h264_nvenc", "h264_nvenc", "h264_mf", "libx264" },
+            new[] { "h264_amf", "h264_amf", "h264_amf", "h264_qsv", "h264_qsv", "h264_nvenc", "h264_nvenc", "h264_mf", "libx264" },
             EncoderProfiles.Candidates.Select(p => p.Codec));
 
     [Fact]
@@ -77,6 +77,7 @@ public class FfmpegArgumentsTests
         Assert.Equal("hwmap=derive_device=qsv,format=qsv,vpp_qsv=cw=trunc(iw/2)*2:ch=trunc(ih/2)*2", Qsv.Filter);
 
     [Theory]
+    [InlineData("amf-vpp")]
     [InlineData("amf-download")]
     [InlineData("qsv-hwmap")]
     [InlineData("qsv-download")]

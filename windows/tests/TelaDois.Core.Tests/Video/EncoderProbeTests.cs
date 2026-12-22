@@ -14,11 +14,11 @@ public class EncoderProbeTests
 
         var chosen = await probe.ChooseAsync(1, CancellationToken.None);
         Assert.Equal("h264_qsv", chosen.Codec);
-        Assert.Equal(3, runner.Started.Count); // amf, amf, qsv
+        Assert.Equal(4, runner.Started.Count); // amf, amf, amf, qsv
         Assert.Equal(chosen, await probe.ChooseAsync(1, CancellationToken.None));
-        Assert.Equal(3, runner.Started.Count);
+        Assert.Equal(4, runner.Started.Count);
         Assert.Contains(log, line => line.Contains("qsv"));
-        Assert.Equal(3, runner.Disposed);
+        Assert.Equal(4, runner.Disposed);
     }
 
     [Fact]
@@ -30,11 +30,11 @@ public class EncoderProbeTests
         var chosen = await probe.ChooseAsync(1, CancellationToken.None);
         Assert.False(probe.Forget(EncoderProfiles.Candidates[^1])); // outro perfil: o guardado fica
         Assert.Equal(chosen, await probe.ChooseAsync(1, CancellationToken.None));
-        Assert.Equal(3, runner.Started.Count);
+        Assert.Equal(4, runner.Started.Count);
 
         Assert.True(probe.Forget(chosen));
         Assert.Equal(chosen, await probe.ChooseAsync(2, CancellationToken.None));
-        Assert.Equal(6, runner.Started.Count);
+        Assert.Equal(8, runner.Started.Count);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class EncoderProbeTests
         var chosen = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => probe.ChooseAsync(1, CancellationToken.None))));
 
         Assert.All(chosen, c => Assert.Equal("h264_qsv", c.Codec));
-        Assert.Equal(3, runner.Started.Count);
+        Assert.Equal(4, runner.Started.Count);
     }
 
     [Fact]

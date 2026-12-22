@@ -15,7 +15,7 @@ public class BenchVariantsTests
             "base", "lowpower", "veryfast", "cbr", "intrarefresh", "gop4", "nodup", "download", "scale1920", "scale2of3",
             "veryfast-scale1920", "veryfast-scale2of3", "x264", "mf", "fps30",
             "passthrough", "vfr", "nobuffer", "graph", "grab120",
-            "amf", "amf-download", "amf30",
+            "amf", "amf-download", "amf-vpp", "amf-vpp30", "amf-download-ull",
         ];
         Assert.Equal(expected, BenchVariants.All.Select(v => v.Name).ToArray());
         Assert.Equal(BenchVariants.All.Count, BenchVariants.All.Select(v => v.Name).Distinct().Count());
@@ -159,7 +159,7 @@ public class BenchVariantsTests
     public void OnlyTheFps30VariantsChangeTheFrameRate()
     {
         Assert.Equal(60, BenchVariant.DefaultFps);
-        Assert.All(BenchVariants.All.Where(v => v.Name is not ("fps30" or "amf30")), v => Assert.Equal(BenchVariant.DefaultFps, v.Fps));
+        Assert.All(BenchVariants.All.Where(v => v.Name is not ("fps30" or "amf-vpp30")), v => Assert.Equal(BenchVariant.DefaultFps, v.Fps));
     }
     /// <summary>Diagnósticos do parado da Task 5: cada um muda uma coisa só em relação à base (perfil, taxa e o resto iguais).</summary>
     public static TheoryData<string, EncodeSettings> ParadoDiagnostics() => new()
