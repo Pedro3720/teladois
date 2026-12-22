@@ -53,7 +53,7 @@ public sealed class PhoneAppTests : IDisposable
         await using var phone = new FakeAdbPhone();
         var runner = new FakeAdbRunner();
         Assert.Null(await Create(phone, runner).InstallAsync("SERIAL0A54", CancellationToken.None));
-        Assert.Equal([$"-s SERIAL0A54 install -r {apk}"], runner.Calls);
+        Assert.Equal(["-s SERIAL0A54 shell am force-stop app.teladois", $"-s SERIAL0A54 install -r {apk}"], runner.Calls);
         Assert.StartsWith("Não deu para instalar", await Create(phone, new FakeAdbRunner(_ => 1)).InstallAsync("SERIAL0A54", CancellationToken.None));
     }
 

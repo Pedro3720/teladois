@@ -15,6 +15,7 @@
 - O `ffplay` não respeita `-t` com `-autoexit` nesse uso; as medições usam `timeout`.
 - Programas abertos pelo Claude enxergam uma cópia antiga de `%LOCALAPPDATA%`: o registro é lido pela aba do Terminal.
 - A primeira versão do app (2) pulava uma imagem sempre que duas ficavam prontas juntas: o PC enviava 60 por segundo e a tela recebia de 46 a 55. A versão 3 mostra as duas em ordem e só pula acima disso, e conta as imagens que apareceram de verdade.
+- Com o app aberto durante a atualização, o Android 17 o reabre sozinho e derruba a sessão recém-aberta. O PC agora fecha o app antes de instalar.
 
 ## Divisão da etapa em planos
 

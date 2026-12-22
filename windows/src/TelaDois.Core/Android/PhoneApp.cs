@@ -48,6 +48,8 @@ public sealed partial class PhoneApp(IAdbRunner installer, AdbServerClient adb, 
         {
             return "O app não veio com esta instalação do TelaDois";
         }
+        // Atualizado aberto, o Android reabre o app por conta própria e derruba a conexão que o PC acabou de fazer.
+        await installer.RunAsync(["-s", serial, "shell", "am", "force-stop", "app.teladois"], ct);
         return await installer.RunAsync(["-s", serial, "install", "-r", _apk], ct) == 0
             ? null
             : "Não deu para instalar. Desbloqueie o celular, aceite a instalação e tente de novo";
