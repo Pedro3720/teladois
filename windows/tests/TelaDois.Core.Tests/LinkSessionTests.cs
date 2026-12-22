@@ -876,7 +876,7 @@ public class LinkSessionTests
 
         await phone.WriteAsync(LinkMessages.Hello(2556, 1179).Encode(), cts.Token);
         var reader = new LinkFrameReader(phone);
-        bool HasPhoneLine() => log.Any(l => l.Contains(" | iPhone: recebidas 60 · "));
+        bool HasPhoneLine() => log.Any(l => l.Contains(" | celular: recebidas 60 · "));
         while (!HasPhoneLine())
         {
             var frame = await reader.NextAsync(cts.Token) ?? throw new IOException("o PC fechou o socket");
@@ -889,9 +889,9 @@ public class LinkSessionTests
 
         var lines = log.Where(l => l.StartsWith("vídeo/s: ", StringComparison.Ordinal)).ToList();
         Assert.Contains(lines, l => l.StartsWith("vídeo/s: lidas 0 · enviadas 2 · ", StringComparison.Ordinal));
-        var withPhone = lines.First(l => l.Contains(" | iPhone: recebidas 60 · "));
+        var withPhone = lines.First(l => l.Contains(" | celular: recebidas 60 · "));
         Assert.EndsWith(
-            " | iPhone: recebidas 60 · 3,1 Mbit/s · na tela 58 · descartadas 2 · falhas 1 · fila principal méd 2 / máx 40 ms · receber→decodificar méd 1 / máx 9 ms",
+            " | celular: recebidas 60 · 3,1 Mbit/s · na tela 58 · descartadas 2 · falhas 1 · fila principal méd 2 / máx 40 ms · receber→decodificar méd 1 / máx 9 ms",
             withPhone);
         await phone.WriteAsync(LinkMessages.Bye().Encode(), cts.Token);
         Assert.Equal(LinkEndReason.Bye, await run);

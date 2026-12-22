@@ -53,11 +53,14 @@ public sealed class VideoFeedFactory(
     /// A captura, ou <c>null</c> sem FFmpeg, sem monitor ou com qualquer falha (registrada no log): o vídeo nunca
     /// derruba o túnel. Só o cancelamento de <c>ct</c> sai como exceção.
     /// </summary>
-    public async Task<IVideoFeed?> OpenAsync(HelloInfo hello, CancellationToken ct)
+    public Task<IVideoFeed?> OpenAsync(HelloInfo hello, CancellationToken ct) => OpenAsync(hello, VideoTarget.IPhone, ct);
+
+    /// <inheritdoc cref="OpenAsync(HelloInfo, CancellationToken)"/>
+    public async Task<IVideoFeed?> OpenAsync(HelloInfo hello, VideoTarget target, CancellationToken ct)
     {
         try
         {
-            return await TryOpenAsync(hello, ct);
+            return await TryOpenAsync(hello, target, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -66,7 +69,7 @@ public sealed class VideoFeedFactory(
         }
     }
 
-    private async Task<IVideoFeed?> TryOpenAsync(HelloInfo hello, CancellationToken ct)
+    private async Task<IVideoFeed?> TryOpenAsync(HelloInfo hello, VideoTarget target, CancellationToken ct)
     {
         if (ffmpegPath is null || _probe is null)
         {
@@ -84,7 +87,7 @@ public sealed class VideoFeedFactory(
                 {
                     DeviceSwitchMissing?.Invoke();
                 }
-                if (await TryExtendAsync(virtualMonitor, _probe, ffmpegPath, hello, ct) is { } extended)
+                if (await TryExtendAsync(virtualMonitor, _probe, ffmpegPath, hello, target, ct) is { } extended)
                 {
                     return extended;
                 }
@@ -93,18 +96,22 @@ public sealed class VideoFeedFactory(
             {
                 // A tarefa que ativa já rodou: o dispositivo pode ativar depois da espera, então desativa para o
                 // Windows não listar o monitor sem uso.
-                log("o monitor virtual não ativou: duplicando um monitor");
+                log($"o monitor virtual não ativou: {target.Fallback}");
                 await PowerOffQuietlyAsync(virtualMonitor);
             }
             else if (await virtualMonitor.IsInstalledAsync(ct))
             {
-                log("o driver do monitor virtual responde, mas o monitor não aparece no Windows: duplicando um monitor");
+                log($"o driver do monitor virtual responde, mas o monitor não aparece no Windows: {target.Fallback}");
             }
             else
             {
-                log(@"monitor virtual não instalado: duplicando um monitor (para estender, rode o instalador do TelaDois de novo, ou tools\vdd\instalar-vdd.ps1 como administrador)");
-                DriverMissing?.Invoke();
+                log($@"monitor virtual não instalado: {target.Fallback} (para estender, rode o instalador do TelaDois de novo, ou tools\vdd\instalar-vdd.ps1 como administrador)");
+                (target.DriverMissing ?? DriverMissing)?.Invoke();
             }
+        }
+        if (!target.CanMirror)
+        {
+            return null;
         }
         // Duplicar nunca escolhe o monitor virtual (pode ter ficado ligado se o Detach falhou).
         var output = DisplayCatalog.Choose(displays(), preferredMonitor(), virtualMonitor?.Find());
@@ -114,7 +121,7 @@ public sealed class VideoFeedFactory(
             return null;
         }
         var profile = await _probe.ChooseAsync(output.OutputIndex, ct);
-        log($"duplicando {output.DeviceName} ({output.Width}×{output.Height}) com {profile.Id} para o iPhone {hello.Width}×{hello.Height}");
+        log($"duplicando {output.DeviceName} ({output.Width}×{output.Height}) com {profile.Id} para o {target.Name} {hello.Width}×{hello.Height}");
         return Capture(_probe, ffmpegPath, profile, output);
     }
 
@@ -141,19 +148,19 @@ public sealed class VideoFeedFactory(
     /// Liga o monitor virtual (já ativado) e captura ele; <c>null</c> para cair em Duplicar (motivo no log). Em qualquer
     /// falha, inclusive o cancelamento, tira o monitor do desktop e desativa o dispositivo antes de sair.
     /// </summary>
-    private async Task<IVideoFeed?> TryExtendAsync(IVirtualMonitor monitor, EncoderProbe probe, string ffmpeg, HelloInfo hello, CancellationToken ct)
+    private async Task<IVideoFeed?> TryExtendAsync(IVirtualMonitor monitor, EncoderProbe probe, string ffmpeg, HelloInfo hello, VideoTarget target, CancellationToken ct)
     {
         string device;
         DisplayModeInfo mode;
         int width, height;
         try
         {
-            (width, height) = AttachSize(monitor, hello);
+            (width, height) = AttachSize(monitor, hello, target);
             (device, mode) = monitor.Attach(width, height);
         }
         catch (Exception e) when (e is DisplayChangeException or InvalidOperationException)
         {
-            log($"não deu para ligar o monitor virtual: {e.Message}; duplicando um monitor");
+            log($"não deu para ligar o monitor virtual: {e.Message}; {target.Fallback}");
             await PowerOffQuietlyAsync(monitor);
             return null;
         }
@@ -175,16 +182,16 @@ public sealed class VideoFeedFactory(
             {
                 // Distingue os dois casos para o diagnóstico no aparelho: mexer no adaptador (<gpu> do XML) só ajuda no 2º.
                 log(monitor.IsAttached(device)
-                    ? $"monitor virtual {device} no desktop, mas fora do adaptador 0 da DXGI em {OutputWait.TotalSeconds:0} s (o ddagrab não o enxerga): duplicando um monitor"
-                    : $"o Windows aceitou ligar o monitor virtual {device}, mas ele não entrou no desktop em {OutputWait.TotalSeconds:0} s (mesmo gravando no registro): duplicando um monitor");
+                    ? $"monitor virtual {device} no desktop, mas fora do adaptador 0 da DXGI em {OutputWait.TotalSeconds:0} s (o ddagrab não o enxerga): {target.Fallback}"
+                    : $"o Windows aceitou ligar o monitor virtual {device}, mas ele não entrou no desktop em {OutputWait.TotalSeconds:0} s (mesmo gravando no registro): {target.Fallback}");
                 VirtualMonitorFeed.DetachAndVerify(monitor, device, log);
                 await PowerOffQuietlyAsync(monitor);
                 return null;
             }
             log($"monitor virtual {device} na DXGI em {waited.ElapsedMilliseconds} ms (saída {output.OutputIndex})");
-            ReportScale(monitor, device);
+            ReportScale(monitor, device, target);
             var profile = await probe.ChooseAsync(output.OutputIndex, ct);
-            log($"estendendo para o iPhone: {device} ({output.Width}×{output.Height}) com {profile.Id}");
+            log($"estendendo para o {target.Name}: {device} ({output.Width}×{output.Height}) com {profile.Id}");
             return new VirtualMonitorFeed(Capture(probe, ffmpeg, profile, output), monitor, device, log);
         }
         catch
@@ -220,16 +227,16 @@ public sealed class VideoFeedFactory(
     /// proporção mais perto (2796×1290 para 1460×674), pior que antes: liga no tamanho do iPhone, como antes da 5d, e
     /// dispara <see cref="DriverModesOutdated"/>. Lista vazia (o Windows não respondeu) não prova nada: pede o novo.
     /// </summary>
-    private (int Width, int Height) AttachSize(IVirtualMonitor monitor, HelloInfo hello)
+    private (int Width, int Height) AttachSize(IVirtualMonitor monitor, HelloInfo hello, VideoTarget target)
     {
-        var iphone = ((int)Math.Min(hello.Width, int.MaxValue), (int)Math.Min(hello.Height, int.MaxValue));
-        var (width, height) = VirtualMonitorSize.For(iphone.Item1, iphone.Item2);
+        var phone = ((int)Math.Min(hello.Width, int.MaxValue), (int)Math.Min(hello.Height, int.MaxValue));
+        var (width, height) = target.MonitorSize(phone.Item1, phone.Item2);
         var modes = monitor.Modes();
         if (modes.Count == 0 || modes.Any(m => m.Width == width && m.Height == height))
         {
             return (width, height);
         }
-        log($"o driver do monitor virtual não tem {width}×{height} (instalação antiga): ligando em {iphone.Item1}×{iphone.Item2} como antes; " +
+        log($"o driver do monitor virtual não tem {width}×{height} (instalação antiga): ligando em {phone.Item1}×{phone.Item2} como antes; " +
             @"para a escala 100%, rode o instalador do TelaDois de novo (ou tools\vdd\instalar-vdd.ps1 como administrador)");
         try
         {
@@ -239,11 +246,11 @@ public sealed class VideoFeedFactory(
         {
             log($"o aviso do instalador antigo falhou: {e.Message}");
         }
-        return iphone;
+        return phone;
     }
 
     /// <summary>Registra a escala efetiva do monitor virtual recém-ligado (96 DPI = 100%) e avisa se não for 100%. Nunca lança.</summary>
-    private void ReportScale(IVirtualMonitor monitor, string device)
+    private void ReportScale(IVirtualMonitor monitor, string device, VideoTarget target)
     {
         int? dpi;
         try
@@ -267,7 +274,7 @@ public sealed class VideoFeedFactory(
             return;
         }
         log($"escala do monitor virtual {device}: {percent}% ({value} DPI); deixe em 100% para programas antigos andarem por todas as telas " +
-            "(Configurações → Tela → monitor do iPhone → Escala)");
+            $"(Configurações → Tela → monitor do {target.Name} → Escala)");
         try
         {
             ScaleNotNative?.Invoke(percent);

@@ -3,7 +3,7 @@ using TelaDois.Core.Link;
 
 namespace TelaDois.Core.Video;
 
-/// <summary>A linha do registro que resume, a cada segundo de vídeo, o lado do PC e o último STATS do iPhone.</summary>
+/// <summary>A linha do registro que resume, a cada segundo de vídeo, o lado do PC e o último STATS do celular.</summary>
 public static class VideoStatsLine
 {
     // Vírgula decimal como no Brasil, sem depender das culturas instaladas no PC.
@@ -12,7 +12,7 @@ public static class VideoStatsLine
     /// <param name="pc">Medidores do PC no intervalo.</param>
     /// <param name="interval">Duração medida do intervalo (para o Mbit/s do PC; zero = sem taxa).</param>
     /// <param name="roundTrip">Latência do último PONG, se houver.</param>
-    /// <param name="phone">Último STATS do iPhone recebido no intervalo, se houver (o iPhone manda 1 por segundo).</param>
+    /// <param name="phone">Último STATS do celular recebido no intervalo, se houver (ele manda 1 por segundo).</param>
     public static string Format(VideoMetersSnapshot pc, TimeSpan interval, TimeSpan? roundTrip, LinkStats? phone)
     {
         var seconds = interval.TotalSeconds;
@@ -22,7 +22,7 @@ public static class VideoStatsLine
             $"vídeo/s: lidas {pc.Read} · enviadas {pc.Sent} · {Mbit(pcRate)} Mbit/s · " +
             $"fila méd {Ms(pc.Queue.AvgMs)} / máx {Ms(pc.Queue.MaxMs)} ms · " +
             $"escrita méd {Ms(pc.Write.AvgMs)} / máx {Ms(pc.Write.MaxMs)} ms · " +
-            $"descartadas {pc.Dropped} · {rtt} | iPhone: ";
+            $"descartadas {pc.Dropped} · {rtt} | celular: ";
         if (phone is not { } p)
         {
             return line + "sem dados";

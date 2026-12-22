@@ -94,6 +94,35 @@ public class VideoFeedFactoryTests
     }
 
     [Fact]
+    public async Task AndroidExtendsAtItsOwnSize()
+    {
+        var monitor = new FakeVirtualMonitor { AvailableModes = [] };
+        var log = new ConcurrentQueue<string>();
+        var factory = new VideoFeedFactory("ffmpeg", WorkingRunner(), () => monitor.Attached ? new[] { Main, Virtual } : new[] { Main }, () => null, log.Enqueue, monitor);
+
+        await using var feed = await factory.OpenAsync(new HelloInfo(1, 1600, 720), VideoTarget.Android(() => { }), CancellationToken.None);
+
+        Assert.Equal(VideoKind.Extend, feed!.Kind);
+        Assert.Equal((1334, 600), monitor.AttachRequested);
+        Assert.DoesNotContain(log, line => line.Contains("iPhone"));
+    }
+
+    [Fact]
+    public async Task AndroidNeverMirrorsAndGetsItsOwnDriverWarning()
+    {
+        var general = 0;
+        var own = 0;
+        var log = new ConcurrentQueue<string>();
+        var factory = new VideoFeedFactory("ffmpeg", WorkingRunner(), () => [Main, Side], () => null, log.Enqueue, FakeVirtualMonitor.Absent());
+        factory.DriverMissing += () => general++;
+
+        Assert.Null(await factory.OpenAsync(new HelloInfo(1, 2340, 1080), VideoTarget.Android(() => own++), CancellationToken.None));
+
+        Assert.Equal((0, 1), (general, own));
+        Assert.DoesNotContain(log, line => line.Contains("duplicando"));
+    }
+
+    [Fact]
     public async Task DeviceThatDoesNotPowerOnWithTheTasksPresentMirrorsWithoutTheDriverWarning()
     {
         // As tarefas existem, mas o monitor não apareceu depois de ativar: o driver não está "ausente".

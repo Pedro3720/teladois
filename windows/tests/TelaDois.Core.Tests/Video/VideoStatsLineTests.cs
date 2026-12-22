@@ -18,12 +18,12 @@ public class VideoStatsLineTests
     public void FormatsBothSidesInOneLine() =>
         Assert.Equal(
             "vídeo/s: lidas 60 · enviadas 60 · 3,1 Mbit/s · fila méd 4 / máx 38 ms · escrita méd 1 / máx 25 ms · descartadas 0 · RTT 12 ms"
-            + " | iPhone: recebidas 60 · 3,1 Mbit/s · na tela 60 · descartadas 0 · falhas 0 · fila principal méd 2 / máx 40 ms · receber→decodificar méd 1 / máx 9 ms",
+            + " | celular: recebidas 60 · 3,1 Mbit/s · na tela 60 · descartadas 0 · falhas 0 · fila principal méd 2 / máx 40 ms · receber→decodificar méd 1 / máx 9 ms",
             VideoStatsLine.Format(Pc, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(12), Phone));
 
     [Fact]
     public void SaysWhenThePhoneSentNothing() =>
-        Assert.EndsWith(" | iPhone: sem dados", VideoStatsLine.Format(Pc, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(12), null));
+        Assert.EndsWith(" | celular: sem dados", VideoStatsLine.Format(Pc, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(12), null));
 
     [Fact]
     public void RateUsesTheMeasuredIntervalAndRoundTripMayBeMissing()

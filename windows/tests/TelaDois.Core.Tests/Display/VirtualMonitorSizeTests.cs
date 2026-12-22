@@ -4,6 +4,13 @@ namespace TelaDois.Core.Tests.Display;
 
 public class VirtualMonitorSizeTests
 {
+    [Theory]
+    [InlineData(2340, 1080, 1338, 618)]
+    [InlineData(1600, 720, 1334, 600)]
+    [InlineData(0, 0, 2, 2)]
+    public void Android_usa_o_divisor_pela_largura(int width, int height, int expectedWidth, int expectedHeight) =>
+        Assert.Equal((expectedWidth, expectedHeight), VirtualMonitorSize.ForAndroid(width, height));
+
     /// <summary>A tabela do spec da 5d (§7): resolução do iPhone em paisagem ÷ 1,75, cada lado no par mais próximo.</summary>
     [Theory]
     [InlineData(2556, 1179, 1460, 674)]
