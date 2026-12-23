@@ -11,6 +11,7 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
     private readonly Action<string> _log;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly SeekGuard _seekGuard = new(); // só dentro de _refreshGate
+    private readonly SpeedGuess _speed = new(); // só dentro de _refreshGate
     private GlobalSystemMediaTransportControlsSession? _session;
     private volatile MediaState _current = MediaState.None;
 
@@ -93,7 +94,7 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
         {
             cover = previous.Cover;
         }
-        return new MediaState(
+        var state = new MediaState(
             playback,
             props.Title ?? "",
             props.Artist ?? "",
@@ -102,8 +103,9 @@ internal sealed class WindowsMediaSource : IMediaSource, IDisposable
             timeline.EndTime - timeline.StartTime,
             timeline.LastUpdatedTime,
             cover,
-            CanSeek: info.Controls.IsPlaybackPositionEnabled && timeline.EndTime > timeline.StartTime,
-            Rate: info.PlaybackRate is > 0 and var rate ? rate : 1);
+            CanSeek: info.Controls.IsPlaybackPositionEnabled && timeline.EndTime > timeline.StartTime);
+        var guess = _speed.Observe(state);
+        return state with { Rate = info.PlaybackRate is > 0 and var rate ? rate : guess };
     }
 
     private static async Task<byte[]?> ReadCoverAsync(IRandomAccessStreamReference reference)
