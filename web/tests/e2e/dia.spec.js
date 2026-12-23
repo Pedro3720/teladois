@@ -82,6 +82,8 @@ test('dia vazio', async ({ page }) => {
   pc.day = day({ events: [], tasks: [], taskCount: 0 });
   await open(page);
   await expect(page.getByTestId('day-title')).toHaveText('Nada marcado para hoje');
+  // A letra do Android: a padrão do Linux é bem mais larga e o título passaria de duas linhas só lá.
+  await page.evaluate(() => document.documentElement.style.setProperty('--font-ui', 'Roboto, system-ui, sans-serif'));
   for (const size of [{ width: 832, height: 384 }, { width: 753, height: 339 }]) {
     await page.setViewportSize(size);
     expect(await page.getByTestId('day-title').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);

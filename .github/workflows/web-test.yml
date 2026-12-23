@@ -32,12 +32,6 @@ jobs:
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
       - name: Letra do Android (Roboto), para as medidas de texto serem as do celular
-        run: |
-          sudo apt-get install -y fonts-roboto-unhinted
-          echo '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><match><test name="family"><string>system-ui</string></test><edit name="family" mode="prepend" binding="strong"><string>Roboto</string></edit></match></fontconfig>' | sudo tee /etc/fonts/local.conf > /dev/null
-          sudo fc-cache -f
-          fc-list | grep -i -m3 roboto
-          fc-match system-ui
-          fc-match system-ui | grep -q Roboto
+        run: sudo apt-get install -y fonts-roboto-unhinted
       - name: Testes Playwright (Galaxy A54 em paisagem)
         run: npx playwright test
