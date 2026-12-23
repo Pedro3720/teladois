@@ -122,7 +122,7 @@ export function startVideo($, { send, position, isShown, onActive }) {
       askedAt = now;
       if (player.getPlaybackRate() !== rate) player.setPlaybackRate(rate);
     }
-    return player.getPlaybackRate() === rate || now - askedAt < 2_000;
+    return sync.nudging() || player.getPlaybackRate() === rate || now - askedAt < 2_000;
   }
 
   function tick() {
@@ -167,6 +167,7 @@ export function startVideo($, { send, position, isShown, onActive }) {
 
     const current = player.getCurrentTime();
     const action = sync.step({ now, target, current, wantPlaying, state, rate });
+    if (action?.speed) { askedAt = now; player.setPlaybackRate(action.speed); }
     if (action?.play) player.playVideo();
     if (action?.pause) player.pauseVideo();
     if (action?.seekTo !== undefined) player.seekTo(action.seekTo, true);

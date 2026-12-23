@@ -3,18 +3,19 @@ import assert from 'node:assert/strict';
 import { createSync } from '../../app/js/sync.js';
 
 // Player e PC simulados, em passos de 250 ms. Um salto deixa o vídeo parado por `delay` segundos.
-function world({ delay = 0.8, stuck = false } = {}) {
+function world({ delay = 0.8, stuck = false, frozenSpeed = false } = {}) {
   const w = {
     now: 0, pc: 600, video: 600, playing: true, rate: 1, state: 1, resumeAt: 0, seeks: [], jitter: 0,
-    sync: createSync(),
+    speed: null, sync: createSync(),
     run(seconds) {
       for (let i = 0; i < seconds * 4; i += 1) {
         w.now += 250;
         if (w.playing) w.pc += 0.25 * w.rate;
         if (w.state === 3 && w.now >= w.resumeAt) w.state = w.after;
-        else if (w.state === 1) w.video += 0.25 * w.rate;
+        else if (w.state === 1) w.video += 0.25 * (w.speed ?? w.rate);
         const target = w.pc + (i % 2 ? w.jitter : -w.jitter);
         const a = w.sync.step({ now: w.now, target, current: w.video, wantPlaying: w.playing, state: w.state, rate: w.rate });
+        if (a?.speed && !frozenSpeed) w.speed = a.speed === w.rate ? null : a.speed;
         if (a?.pause) w.state = 2;
         if (a?.play) { w.state = 3; w.after = 1; w.resumeAt = w.now + 300; }
         if (a?.seekTo !== undefined) {
@@ -23,7 +24,7 @@ function world({ delay = 0.8, stuck = false } = {}) {
           w.after = w.state;
           w.video = a.seekTo;
           w.state = 3;
-          w.resumeAt = w.now + (w.after === 1 ? delay * 1000 : 100);
+          w.resumeAt = w.now + (w.after === 1 ? (typeof delay === 'function' ? delay() : delay) * 1000 : 100);
         }
       }
       return w;
@@ -39,7 +40,7 @@ for (const delay of [0.3, 0.8, 2]) {
     w.pc += 100;
     w.run(20);
     assert.ok(w.seeks.length <= 3, `${w.seeks.length} saltos`);
-    assert.ok(w.error() <= 0.4, `erro ${w.error()}`);
+    assert.ok(w.error() <= 0.3, `erro ${w.error()}`);
     const before = w.seeks.length;
     w.run(600);
     assert.equal(w.seeks.length, before);
@@ -50,7 +51,7 @@ test('dez pulos seguidos', () => {
   const w = world();
   for (let i = 0; i < 10; i += 1) { w.pc += 15; w.run(1); }
   w.run(10);
-  assert.ok(w.error() <= 0.4, `erro ${w.error()}`);
+  assert.ok(w.error() <= 0.3, `erro ${w.error()}`);
 });
 
 test('pausa longa e volta', () => {
@@ -60,7 +61,7 @@ test('pausa longa e volta', () => {
   assert.equal(w.state, 2);
   w.playing = true;
   w.run(10);
-  assert.ok(w.error() <= 0.4, `erro ${w.error()}`);
+  assert.ok(w.error() <= 0.3, `erro ${w.error()}`);
 });
 
 test('velocidade 1,5x', () => {
@@ -68,18 +69,74 @@ test('velocidade 1,5x', () => {
   w.rate = 1.5;
   w.pc += 60;
   w.run(20);
-  assert.ok(w.error() <= 0.4, `erro ${w.error()}`);
+  assert.ok(w.error() <= 0.3, `erro ${w.error()}`);
 });
 
 test('oscilação pequena não faz o vídeo pular', () => {
   const w = world();
-  w.jitter = 0.3;
+  w.jitter = 0.2;
   w.run(120);
   assert.deepEqual(w.seeks, []);
 });
 
-test('diferença pequena espera 5 s entre as correções', () => {
-  const w = world({ stuck: true });
+test('demora do salto que varia: encosta pela velocidade, sem ficar saltando', () => {
+  let n = 0;
+  const w = world({ delay: () => (n++ % 2 ? 0.2 : 2.4) });
+  w.pc += 100;
+  w.run(25);
+  assert.equal(w.seeks.length, 1);
+  assert.ok(w.error() <= 0.3, `erro ${w.error()}`);
+  assert.equal(w.speed, null);
+  for (const step of [-1.2, 1.2]) {
+    w.pc += step;
+    w.run(8);
+    assert.ok(w.error() <= 0.2, `erro ${w.error()}`);
+    assert.equal(w.speed, null);
+  }
+  assert.equal(w.seeks.length, 1);
+});
+
+test('vários toques de meio segundo seguidos', () => {
+  const w = world().run(3);
+  for (let i = 0; i < 10; i += 1) { w.pc -= 0.5; w.run(0.25); }
+  w.run(20);
+  assert.ok(w.error() <= 0.3, `erro ${w.error()}`);
+  assert.equal(w.speed, null);
+});
+
+test('pausar no meio do acerto devolve a velocidade', () => {
+  const w = world().run(3);
+  w.pc += 2;
+  w.run(1);
+  assert.equal(w.speed, 1.5);
+  w.playing = false;
+  w.run(2);
+  assert.equal(w.speed, null);
+  assert.equal(w.state, 2);
+});
+
+test('mudar a velocidade no PC no meio do acerto', () => {
+  const w = world().run(3);
+  w.pc += 2;
+  w.run(1);
+  w.rate = 1.5;
+  w.speed = null;   // o video.js aplica a velocidade nova do PC
+  w.run(15);
+  assert.ok(w.error() <= 0.3, `erro ${w.error()}`);
+  assert.equal(w.speed, null);
+});
+
+test('no 2x não há velocidade maior: salta', () => {
+  const w = world().run(3);
+  w.rate = 2;
+  w.pc += 2;
+  w.run(20);
+  assert.ok(w.seeks.length >= 1);
+  assert.ok(w.error() <= 0.3, `erro ${w.error()}`);
+});
+
+test('velocidade que não pega: depois de 20 s, volta a saltar com 5 s entre as correções', () => {
+  const w = world({ stuck: true, frozenSpeed: true });
   w.pc += 0.6;
   w.run(120);
   assert.ok(w.seeks.length >= 3);
@@ -112,5 +169,5 @@ test('pausado e fora do lugar: um salto só, sem tocar', () => {
   w.run(10);
   assert.equal(w.seeks.length, 1);
   assert.equal(w.state, 2);
-  assert.ok(w.error() <= 0.4);
+  assert.ok(w.error() <= 0.3);
 });

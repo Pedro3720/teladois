@@ -1,11 +1,15 @@
 // Mantém o vídeo do celular junto do áudio do PC. Só decide; quem mexe no player é o video.js.
-const TOLERANCE = 0.4;
+const TOLERANCE = 0.25;
 const JUMP = 3;            // acima disso foi um pulo da pessoa: vale na hora
 const MIN_GAP = 5_000;
 const SETTLE = 800;        // depois de voltar a tocar, o relógio do player leva um instante para firmar
 const GIVE_UP = 3;
 const BACK_OFF = 30_000;
 const PLAY_GAP = 2_000;
+// Perto do ponto, o salto erra mais do que conserta (no A54 a demora dele variou 1,6 s): muda a velocidade até encostar.
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const CLOSE = 0.1;
+const NUDGE_MS = 20_000;   // se em 20 s não encostou, a velocidade não pegou: salta
 
 export function createSync({ lead = 0.8, onLead = () => {} } = {}) {
   let lastSeek = -Infinity;
@@ -14,12 +18,25 @@ export function createSync({ lead = 0.8, onLead = () => {} } = {}) {
   let playingSince = null;
   let measuring = false;   // houve um salto e o resultado dele ainda não foi medido
   let misses = 0;
+  let nudge = null;        // { base, dir, since } enquanto a velocidade está mudada
+  let nudgeFailed = false;
   let expected = null;     // onde o PC estaria se ninguém tivesse pulado
 
   function step({ now, target, current, wantPlaying, state, rate }) {
-    const jumped = expected && Math.abs(target - (expected.target + (wantPlaying ? ((now - expected.now) / 1000) * rate : 0))) > JUMP;
+    const moved = expected ? Math.abs(target - (expected.target + (wantPlaying ? ((now - expected.now) / 1000) * rate : 0))) : 0;
+    const jumped = moved > JUMP;
+    if (moved > 0.25) { measuring = false; nudgeFailed = false; }   // o ajuste mudou no meio: não dá para medir este salto
     expected = { now, target };
     if (jumped) misses = 0;   // pulo da pessoa: vale na hora, mesmo depois de saltos que não pegaram
+    if (nudge && nudge.base !== rate) nudge = null;   // o PC mudou de velocidade, e ela já foi trocada
+    if (nudge) {
+      const left = (target - current) * nudge.dir;
+      const late = now - nudge.since > NUDGE_MS;
+      if (wantPlaying && left > CLOSE && left <= JUMP * 1.5 && !late) return state === 1 || state === 3 ? null : { play: true };
+      nudge = null;
+      nudgeFailed = late;
+      return { speed: rate };
+    }
     if (!wantPlaying) {
       playingSince = null;
       measuring = false;
@@ -53,6 +70,14 @@ export function createSync({ lead = 0.8, onLead = () => {} } = {}) {
       }
     }
     if (Math.abs(behind) <= TOLERANCE) { misses = 0; return null; }
+    const dir = Math.sign(behind);
+    const at = SPEEDS.indexOf(rate);
+    const speed = (Math.abs(behind) > 1 && SPEEDS[at + 2 * dir]) || SPEEDS[at + dir];
+    if (Math.abs(behind) <= JUMP && !nudgeFailed && SPEEDS.includes(rate) && speed) {
+      nudge = { base: rate, dir, since: now };
+      misses = 0;
+      return { speed };
+    }
     const gap = misses >= GIVE_UP ? BACK_OFF : Math.abs(behind) > JUMP ? 1_000 : MIN_GAP;
     if (now - lastSeek < gap) return null;
     lastSeek = now;
@@ -62,5 +87,5 @@ export function createSync({ lead = 0.8, onLead = () => {} } = {}) {
     return { seekTo: landing };
   }
 
-  return { step, reset() { lastSeek = -Infinity; lastPlay = -Infinity; playingSince = null; measuring = false; misses = 0; expected = null; } };
+  return { step, nudging: () => nudge !== null, reset() { nudge = null; nudgeFailed = false; lastSeek = -Infinity; lastPlay = -Infinity; playingSince = null; measuring = false; misses = 0; expected = null; } };
 }
