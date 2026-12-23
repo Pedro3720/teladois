@@ -22,7 +22,7 @@ public class YouTubeClientTests
     }
 
     private static string Video(string id, string duration, string embeddable = "true", string privacy = "public") =>
-        $$$"""{"id":"{{{id}}}","snippet":{"title":"Título {{{id}}}","channelId":"canal"},"contentDetails":{"duration":"{{{duration}}}"},"status":{"embeddable":{{{embeddable}}},"privacyStatus":"{{{privacy}}}"}}""";
+        $$$"""{"id":"{{{id}}}","snippet":{"title":"Título {{{id}}}","channelId":"canal","channelTitle":"Programa Fictício"},"contentDetails":{"duration":"{{{duration}}}"},"status":{"embeddable":{{{embeddable}}},"privacyStatus":"{{{privacy}}}"}}""";
 
     private static async Task<SearchOutcome> Outcome(HttpStatusCode status, string body)
     {

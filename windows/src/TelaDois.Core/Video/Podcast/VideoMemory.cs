@@ -14,7 +14,7 @@ public sealed class VideoMemory
     public const int MaxEpisodes = 500;
 
     /// <summary>Muda quando a escolha do vídeo muda: os "não achei" da regra velha são esquecidos.</summary>
-    private const int Rule = 2;
+    private const int Rule = 3;
 
     /// <param name="OpeningMs">Ver <see cref="VideoMatcher.OpeningMs"/>.</param>
     public sealed record Entry(string? VideoId, string? ChannelId, DateTimeOffset At, int OpeningMs = 0);

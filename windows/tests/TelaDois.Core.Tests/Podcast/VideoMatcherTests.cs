@@ -53,6 +53,20 @@ public class VideoMatcherTests
     }
 
     [Fact]
+    public void Nome_do_canal_no_titulo_nao_conta_como_diferenca()
+    {
+        const string title = "EP 853 - ANA E BETO";
+        static VideoCandidate In(string channel, string title, double extra = 463) => V("a", title, extra) with { Channel = channel };
+        Assert.Equal("a", Pick(title, In("PROGRAMACAST", "ANA E BETO - PROGRAMACAST | EP 853")));
+        Assert.Equal("a", Pick("Programacast: Ana e Beto 853", In("Programacast", "ANA E BETO | EP 853")));
+        Assert.Null(Pick(title, In("Outro Canal", "ANA E BETO - PROGRAMACAST | EP 853")));
+        Assert.Null(Pick(title, In("PROGRAMACAST", "ANA E BETO - PROGRAMACAST | EP 852")));
+        Assert.Null(Pick(title, In("PROGRAMACAST", "ANA E CARLA - PROGRAMACAST | EP 853")));
+        Assert.Null(Pick(title, In("PROGRAMACAST 853", "ANA E BETO - PROGRAMACAST")));
+        Assert.Null(Pick("Ana Beto Carla", In("Ana Beto Carla", "Ana Beto Carla: outro assunto")));
+    }
+
+    [Fact]
     public void A_sobra_vira_o_primeiro_ajuste()
     {
         Assert.Equal(785_000, VideoMatcher.OpeningMs(TimeSpan.FromSeconds(8859.827), new VideoCandidate("a", "c", "T", TimeSpan.FromSeconds(9645))));

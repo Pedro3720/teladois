@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace TelaDois.Core.Video.Podcast;
 
-public sealed record VideoCandidate(string Id, string ChannelId, string Title, TimeSpan Duration);
+public sealed record VideoCandidate(string Id, string ChannelId, string Title, TimeSpan Duration, string Channel = "");
 
 /// <summary>Decide se um vídeo do YouTube é o episódio que o PC está tocando. Na dúvida, nenhum.</summary>
 public static partial class VideoMatcher
@@ -52,14 +52,22 @@ public static partial class VideoMatcher
         return extra.Duration() <= MaxDifference ? 0 : (int)Math.Round(extra.TotalSeconds * 2) * 500;
     }
 
-    /// <summary>Duração bem diferente só passa com as mesmas palavras e números, e num canal só.</summary>
+    /// <summary>Duração bem diferente só passa com as mesmas palavras e números, e num canal só.
+    /// O nome do canal não conta: muitos programas o repetem no título.</summary>
     private static VideoCandidate? SameTitle(HashSet<string> wanted, TimeSpan duration, IReadOnlyList<VideoCandidate> candidates)
     {
         var same = candidates
-            .Where(c => wanted.Count >= 3 && c.Duration >= MinDuration && (c.Duration - duration).Duration() <= MaxOpening && Words(c.Title).SetEquals(wanted))
+            .Where(c => wanted.Count >= 3 && c.Duration >= MinDuration && (c.Duration - duration).Duration() <= MaxOpening && SameWords(wanted, c))
             .OrderBy(c => (c.Duration - duration).Duration())
             .ToList();
         return same.Select(c => c.ChannelId).Distinct().Count() == 1 ? same[0] : null;
+    }
+
+    private static bool SameWords(HashSet<string> wanted, VideoCandidate video)
+    {
+        var channel = Words(video.Channel).Where(w => !IsNumber(w)).ToHashSet();
+        var ours = wanted.Except(channel).ToHashSet();
+        return ours.Count >= 2 && ours.SetEquals(Words(video.Title).Except(channel));
     }
 
     /// <summary>Parte das palavras do episódio que está no vídeo; números que não combinam (episódio, data) zeram.</summary>

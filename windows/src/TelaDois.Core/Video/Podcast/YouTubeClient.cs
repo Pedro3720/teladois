@@ -54,7 +54,7 @@ public sealed class YouTubeClient : IVideoSearch, IDisposable
                 return new SearchReply(SearchOutcome.Ok, []);
             }
             var (outcome, found) = await GetAsync(key,
-                $"videos?part=snippet,contentDetails,status&fields=items(id,snippet(title,channelId),contentDetails/duration,status(embeddable,privacyStatus))&id={Uri.EscapeDataString(string.Join(',', last.Item2))}", ct);
+                $"videos?part=snippet,contentDetails,status&fields=items(id,snippet(title,channelId,channelTitle),contentDetails/duration,status(embeddable,privacyStatus))&id={Uri.EscapeDataString(string.Join(',', last.Item2))}", ct);
             if (outcome == SearchOutcome.Ok)
             {
                 _found = null;
@@ -106,7 +106,7 @@ public sealed class YouTubeClient : IVideoSearch, IDisposable
         return id is null || title is null || channel is null || duration is null
             || (bool?)item["status"]?["embeddable"] != true || (string?)item["status"]?["privacyStatus"] == "private"
             ? null
-            : new VideoCandidate(id, channel, title, XmlConvert.ToTimeSpan(duration));
+            : new VideoCandidate(id, channel, title, XmlConvert.ToTimeSpan(duration), (string?)item["snippet"]?["channelTitle"] ?? "");
     }
 
     public void Dispose() => _http.Dispose();
