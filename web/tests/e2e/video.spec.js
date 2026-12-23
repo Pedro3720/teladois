@@ -57,8 +57,12 @@ for (const size of [{ width: 832, height: 384 }, { width: 753, height: 339 }]) {
     if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/video-${size.width}.png` });
 
     await page.getByTestId('video').click();
-    const detail = ['track-title', 'track-artist', 'btn-prev', 'btn-back15', 'btn-toggle', 'btn-forward15', 'btn-next', 'elapsed', 'remaining', 'offset-minus', 'video-offset', 'offset-plus'];
+    const detail = ['track-title', 'track-artist', 'btn-prev', 'btn-back15', 'btn-toggle', 'btn-forward15', 'btn-next', 'elapsed', 'remaining', 'offset-minus10', 'offset-minus', 'video-offset', 'offset-plus', 'offset-plus10'];
+    pc.sendVideo(video({ offsetMs: 1_234_500 }));
+    await expect(page.getByTestId('video-offset')).toHaveText('+20:34,5');
     for (const id of detail) await expect(page.getByTestId(id)).toBeVisible();
+    const row = await Promise.all((await page.locator('.video-sync > *').all()).map((e) => e.boundingBox()));
+    for (let i = 1; i < row.length; i += 1) expect(row[i].x).toBeGreaterThanOrEqual(row[i - 1].x + row[i - 1].width);
     await check(detail);
     // Nada em cima de nada, de cima para baixo.
     const boxes = await Promise.all(['.track', '.controls', '.progress', '.video-sync'].map((s) => page.locator(s).boundingBox()));
@@ -114,10 +118,10 @@ test('os detalhes somem sozinhos e o ajuste vai para o PC', async ({ page }) => 
   const at = since(600);
   await settles(page, at);
   await page.getByTestId('video').click();
-  await expect(page.getByTestId('video-offset')).toHaveText('Vídeo no tempo');
+  await expect(page.getByTestId('video-offset')).toHaveText('No tempo');
   await page.getByTestId('offset-plus').click();
   await page.getByTestId('offset-plus').click();
-  await expect(page.getByTestId('video-offset')).toHaveText('Vídeo +1,0 s');
+  await expect(page.getByTestId('video-offset')).toHaveText('+1,0 s');
   await expect.poll(() => pc.received.filter((m) => m.type === 'videoOffset')).toEqual([
     { type: 'videoOffset', id: 'aaaaaaaaaaa', ms: 500 }, { type: 'videoOffset', id: 'aaaaaaaaaaa', ms: 1000 }]);
   await settles(page, () => at() + 1);
@@ -125,6 +129,27 @@ test('os detalhes somem sozinhos e o ajuste vai para o PC', async ({ page }) => 
   await page.getByTestId('video').click();
   await page.getByTestId('video').click();
   await expect(page.locator('body')).not.toHaveClass(/is-video-detail/);
+});
+
+test('duração diferente abre o ajuste sozinho, com a legenda, até a pessoa acertar', async ({ page }) => {
+  pc.video = null;
+  await open(page, { music: false });
+  pc.sendVideo(video({ offsetMs: 785_000, rough: true }));
+  pc.send(episode());
+  const at = since(600);
+  await goTo(page, 'page-music');
+  await expect(page.locator('body')).toHaveClass(/is-video-detail/);
+  await expect(page.getByTestId('video-hint')).toBeVisible();
+  await expect(page.getByTestId('track-artist')).toBeHidden();
+  await expect(page.getByTestId('video-offset')).toHaveText('+13:05,0');
+  expect(await page.evaluate(() => window.__yt.players[0].playerVars.cc_load_policy)).toBe(1);
+  if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/ajuste.png` });
+  await page.getByTestId('offset-minus10').click();
+  await page.getByTestId('offset-minus10').click();
+  await expect(page.getByTestId('video-offset')).toHaveText('+12:45,0');
+  await expect(page.getByTestId('video-hint')).toBeHidden();
+  await expect.poll(() => pc.received.filter((m) => m.type === 'videoOffset').at(-1)?.ms).toBe(765_000);
+  await settles(page, () => at() + 765);
 });
 
 test('ao trocar de episódio a capa volta na hora', async ({ page }) => {

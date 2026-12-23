@@ -11,6 +11,9 @@ public static partial class VideoMatcher
 {
     public static readonly TimeSpan MinDuration = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan MaxDifference = TimeSpan.FromSeconds(60);
+
+    /// <summary>Com o título igual, a versão do YouTube pode ter uma abertura que o tocador não tem (medido: 12min41s).</summary>
+    public static readonly TimeSpan MaxOpening = TimeSpan.FromMinutes(20);
     private const double MinScore = 0.8;
 
     /// <summary>Palavras que aparecem em qualquer título e não dizem qual é o episódio.</summary>
@@ -34,12 +37,29 @@ public static partial class VideoMatcher
             .ToList();
         if (ranked.Count == 0)
         {
-            return null;
+            return SameTitle(wanted, duration, candidates);
         }
         // Cópias iguais em canais diferentes: não dá para saber qual é a do programa.
         var twin = ranked.Skip(1).Any(c => c.Video.ChannelId != ranked[0].Video.ChannelId && c.Score == ranked[0].Score
             && (c.Difference - ranked[0].Difference).Duration() <= TimeSpan.FromSeconds(2));
         return twin ? null : ranked[0].Video;
+    }
+
+    /// <summary>Quanto o vídeo está à frente, supondo que toda a sobra fica na abertura; zero nas durações parecidas.</summary>
+    public static int OpeningMs(TimeSpan duration, VideoCandidate video)
+    {
+        var extra = video.Duration - duration;
+        return extra.Duration() <= MaxDifference ? 0 : (int)Math.Round(extra.TotalSeconds * 2) * 500;
+    }
+
+    /// <summary>Duração bem diferente só passa com as mesmas palavras e números, e num canal só.</summary>
+    private static VideoCandidate? SameTitle(HashSet<string> wanted, TimeSpan duration, IReadOnlyList<VideoCandidate> candidates)
+    {
+        var same = candidates
+            .Where(c => wanted.Count >= 3 && c.Duration >= MinDuration && (c.Duration - duration).Duration() <= MaxOpening && Words(c.Title).SetEquals(wanted))
+            .OrderBy(c => (c.Duration - duration).Duration())
+            .ToList();
+        return same.Select(c => c.ChannelId).Distinct().Count() == 1 ? same[0] : null;
     }
 
     /// <summary>Parte das palavras do episódio que está no vídeo; números que não combinam (episódio, data) zeram.</summary>

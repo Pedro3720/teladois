@@ -8,10 +8,11 @@ public interface IVideoSettings
     string? Key { get; }
 }
 
-/// <summary>O vídeo do episódio que está tocando; <see cref="Title"/> é o título no PC, para o celular conferir.</summary>
-public sealed record PodcastVideo(string Title, string VideoId, int OffsetMs)
+/// <summary>O vídeo do episódio que está tocando; <see cref="Title"/> é o título no PC, para o celular conferir.
+/// <paramref name="Rough"/>: o ajuste é só um palpite pela duração, e a pessoa ainda não acertou.</summary>
+public sealed record PodcastVideo(string Title, string VideoId, int OffsetMs, bool Rough = false)
 {
-    public const int MaxOffsetMs = 600_000;
+    public const int MaxOffsetMs = 1_800_000;
 
     public static bool IsId(string? id) => id is { Length: 11 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
 }
@@ -108,11 +109,11 @@ public sealed class VideoHub
     {
         lock (_gate)
         {
-            if (_current is null || _current.VideoId != videoId || _current.OffsetMs == ms)
+            if (_current is null || _current.VideoId != videoId || (_current.OffsetMs == ms && !_current.Rough))
             {
                 return;
             }
-            _current = _current with { OffsetMs = ms };
+            _current = _current with { OffsetMs = ms, Rough = false };
             _memory.SetOffset(videoId, _channel, ms);
         }
         Changed?.Invoke();
@@ -196,7 +197,7 @@ public sealed class VideoHub
         var now = _time.GetUtcNow();
         if (_memory.Find(key) is { } known && (known.VideoId is not null || now - known.At < NotFoundFor))
         {
-            Publish(key, title, known.VideoId, known.ChannelId);
+            Publish(key, title, known.VideoId, known.ChannelId, known.OpeningMs);
             return known.VideoId is null ? NotFoundFor - (now - known.At) : null;
         }
         if (now < blockedUntil)
@@ -219,8 +220,9 @@ public sealed class VideoHub
             {
                 return ReuseFor - (now - recent.At);
             }
-            _memory.Remember(key, again, now);
-            Publish(key, title, again.Id, again.ChannelId);
+            var ahead = VideoMatcher.OpeningMs(duration, again);
+            _memory.Remember(key, again, now, ahead);
+            Publish(key, title, again.Id, again.ChannelId, ahead);
             return null;
         }
         if (now >= _dayEnds)
@@ -241,9 +243,10 @@ public sealed class VideoHub
             case SearchOutcome.Ok:
                 _recent[title] = (reply.Videos, now);
                 var video = VideoMatcher.Pick(title, duration, reply.Videos);
-                _memory.Remember(key, video, now);
-                _log(video is null ? "vídeo: episódio não achado no YouTube" : "vídeo: episódio achado no YouTube");
-                Publish(key, title, video?.Id, video?.ChannelId);
+                var opening = video is null ? 0 : VideoMatcher.OpeningMs(duration, video);
+                _memory.Remember(key, video, now, opening);
+                _log(video is null ? "vídeo: episódio não achado no YouTube" : opening == 0 ? "vídeo: episódio achado no YouTube" : "vídeo: episódio achado no YouTube, com duração diferente");
+                Publish(key, title, video?.Id, video?.ChannelId, opening);
                 return video is null ? NotFoundFor : null;
             case SearchOutcome.Quota:
                 return NextQuotaReset(now) - now;
@@ -293,7 +296,7 @@ public sealed class VideoHub
         Changed?.Invoke();
     }
 
-    private void Publish(string key, string title, string? videoId, string? channel)
+    private void Publish(string key, string title, string? videoId, string? channel, int openingMs)
     {
         lock (_gate)
         {
@@ -301,8 +304,11 @@ public sealed class VideoHub
             {
                 return; // trocou de episódio durante a busca, ou não há vídeo
             }
-            _channel = channel;
-            _current = new PodcastVideo(title, videoId!, _memory.OffsetFor(videoId!, channel));
+            // A abertura muda a cada episódio: o ajuste dela não serve de sugestão para o canal.
+            _channel = openingMs == 0 ? channel : null;
+            _current = openingMs != 0 && _memory.OwnOffset(videoId!) is null
+                ? new PodcastVideo(title, videoId!, openingMs, Rough: true)
+                : new PodcastVideo(title, videoId!, _memory.OffsetFor(videoId!, _channel));
         }
         Changed?.Invoke();
     }

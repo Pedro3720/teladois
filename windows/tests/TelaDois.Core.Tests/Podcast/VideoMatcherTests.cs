@@ -16,7 +16,7 @@ public class VideoMatcherTests
     [Fact]
     public void Recusa_duracao_diferente_outro_assunto_e_corte()
     {
-        Assert.Null(Pick("Ciência e Café: Ana Exemplo", V("a", "Ciência e Café: Ana Exemplo", 61)));
+        Assert.Null(Pick("Ciência e Café: Ana Exemplo", V("a", "Ciência e Café: Ana Exemplo com Beto", 61)));
         Assert.Null(Pick("Ciência e Café: Ana Exemplo", V("a", "Receita de bolo com Ana")));
         Assert.Null(VideoMatcher.Pick("Ciência e Café", TimeSpan.FromMinutes(14), [new("a", "c", "Ciência e Café", TimeSpan.FromMinutes(14))]));
     }
@@ -36,6 +36,28 @@ public class VideoMatcherTests
     {
         Assert.Null(Pick(ours, V("a", theirs, 20)));
         Assert.Equal("a", Pick(ours, V("a", ours + " | Podcast", 20)));
+    }
+
+    [Fact]
+    public void Titulo_igual_aceita_abertura_de_ate_20_minutos()
+    {
+        const string title = "Notícias e Jogos: a semana inteira #259";
+        Assert.Equal("a", Pick(title, V("a", "NOTICIAS E JOGOS - A SEMANA INTEIRA! #259", 785)));
+        Assert.Equal("a", Pick(title, V("a", title, -300)));
+        Assert.Equal("b", Pick(title, V("a", title, 785), V("b", title, 20)));
+        Assert.Null(Pick(title, V("a", title, 1201)));
+        Assert.Null(Pick(title, V("a", "Notícias e Jogos: a semana inteira #258", 785)));
+        Assert.Null(Pick(title, V("a", title + " com Ana", 785)));
+        Assert.Null(Pick(title, V("a", title, 785, "x"), V("b", title, 700, "y")));
+        Assert.Null(Pick("Boletim 259", V("a", "Boletim 259", 785)));
+    }
+
+    [Fact]
+    public void A_sobra_vira_o_primeiro_ajuste()
+    {
+        Assert.Equal(785_000, VideoMatcher.OpeningMs(TimeSpan.FromSeconds(8859.827), new VideoCandidate("a", "c", "T", TimeSpan.FromSeconds(9645))));
+        Assert.Equal(0, VideoMatcher.OpeningMs(Hour, V("a", "T", 60)));
+        Assert.Equal(-300_000, VideoMatcher.OpeningMs(Hour, V("a", "T", -300)));
     }
 
     [Fact]

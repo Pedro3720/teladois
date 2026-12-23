@@ -8,14 +8,14 @@ public class VideoProtocolTests
     [Fact]
     public void Video_com_e_sem_id()
     {
-        Assert.Equal("""{"type":"video","title":"T","id":"a_-aaaaaaa1","offsetMs":-500}""", PanelProtocol.Video(new PodcastVideo("T", "a_-aaaaaaa1", -500)));
+        Assert.Equal("""{"type":"video","title":"T","id":"a_-aaaaaaa1","offsetMs":-500,"rough":false}""", PanelProtocol.Video(new PodcastVideo("T", "a_-aaaaaaa1", -500)));
         Assert.Equal("""{"type":"video","id":null}""", PanelProtocol.Video(null));
         Assert.Equal("""{"type":"video","id":null}""", PanelProtocol.Video(new PodcastVideo("T", "curto", 0)));
     }
 
     [Theory]
-    [InlineData("""{"type":"videoOffset","id":"aaaaaaaaaaa","ms":-600000}""", true)]
-    [InlineData("""{"type":"videoOffset","id":"aaaaaaaaaaa","ms":600500}""", false)]
+    [InlineData("""{"type":"videoOffset","id":"aaaaaaaaaaa","ms":-1800000}""", true)]
+    [InlineData("""{"type":"videoOffset","id":"aaaaaaaaaaa","ms":1800500}""", false)]
     [InlineData("""{"type":"videoOffset","id":"aaaaaaaaaaa","ms":250}""", false)]
     [InlineData("""{"type":"videoOffset","id":"aaaaaaaaaaa","ms":"500"}""", false)]
     [InlineData("""{"type":"videoOffset","id":"aaaaaaaaaaa","ms":0.5}""", false)]

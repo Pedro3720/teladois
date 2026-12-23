@@ -68,10 +68,10 @@ public static class PanelProtocol
 
     /// <summary>O vídeo do episódio; <c>id</c> nulo quando não há.</summary>
     public static string Video(PodcastVideo? video) => PodcastVideo.IsId(video?.VideoId)
-        ? new JsonObject { ["type"] = "video", ["title"] = video!.Title, ["id"] = video.VideoId, ["offsetMs"] = video.OffsetMs }.ToJsonString()
+        ? new JsonObject { ["type"] = "video", ["title"] = video!.Title, ["id"] = video.VideoId, ["offsetMs"] = video.OffsetMs, ["rough"] = video.Rough }.ToJsonString()
         : new JsonObject { ["type"] = "video", ["id"] = null }.ToJsonString();
 
-    /// <summary><c>{"type":"videoOffset","id":"...","ms":500}</c>: de meio em meio segundo, até 10 min.</summary>
+    /// <summary><c>{"type":"videoOffset","id":"...","ms":500}</c>: de meio em meio segundo, até 30 min.</summary>
     public static (string Id, int Ms)? ParseVideoOffset(string json) =>
         ParseMs(json, "videoOffset", PodcastVideo.MaxOffsetMs, out var id) is { } ms && ms % 500 == 0 && PodcastVideo.IsId(id) ? (id!, ms) : null;
 

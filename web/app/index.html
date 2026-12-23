@@ -52,6 +52,7 @@
           <div class="track">
             <h2 class="track-title" data-testid="track-title"></h2>
             <p class="track-artist" data-testid="track-artist"></p>
+            <p class="video-hint" data-testid="video-hint">Acerte o vídeo pela legenda</p>
             <p class="music-empty" data-testid="music-empty">Nada tocando no PC</p>
           </div>
           <div class="controls">
@@ -77,9 +78,11 @@
             <div class="progress-times"><span data-testid="elapsed">0:00</span><span data-testid="remaining">-0:00</span></div>
           </div>
           <div class="video-sync">
-            <button type="button" data-offset="-500" data-testid="offset-minus" aria-label="Atrasar o vídeo meio segundo">-0,5 s</button>
+            <button type="button" data-offset="-10000" data-testid="offset-minus10" aria-label="Atrasar o vídeo 10 segundos">-10</button>
+            <button type="button" data-offset="-500" data-testid="offset-minus" aria-label="Atrasar o vídeo meio segundo">-0,5</button>
             <span data-testid="video-offset"></span>
-            <button type="button" data-offset="500" data-testid="offset-plus" aria-label="Adiantar o vídeo meio segundo">+0,5 s</button>
+            <button type="button" data-offset="500" data-testid="offset-plus" aria-label="Adiantar o vídeo meio segundo">+0,5</button>
+            <button type="button" data-offset="10000" data-testid="offset-plus10" aria-label="Adiantar o vídeo 10 segundos">+10</button>
           </div>
         </div>
       </section>

@@ -260,6 +260,23 @@ public sealed class VideoHubTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Duracao_diferente_comeca_com_um_palpite_e_nao_ensina_o_canal()
+    {
+        _source.Raise(Episode("Ana Maria", 47));
+        await Until(() => _hub.Snapshot() is not null);
+        Assert.Equal((A, 780_000, true), (_hub.Snapshot()!.VideoId, _hub.Snapshot()!.OffsetMs, _hub.Snapshot()!.Rough));
+        _hub.SetOffset(A, 780_000); // o palpite estava certo
+        Assert.False(_hub.Snapshot()!.Rough);
+        _hub.SetOffset(A, 761_000);
+        _source.Raise(Episode("Bia"));
+        await Until(() => _hub.Snapshot()?.VideoId == B);
+        Assert.Equal(0, _hub.Snapshot()!.OffsetMs);
+        _source.Raise(Episode("Ana Maria", 47));
+        await Until(() => _hub.Snapshot()?.VideoId == A);
+        Assert.Equal((761_000, false), (_hub.Snapshot()!.OffsetMs, _hub.Snapshot()!.Rough));
+    }
+
+    [Fact]
     public async Task Ajuste_fica_no_video_e_vira_sugestao_para_o_canal()
     {
         _source.Raise(Episode("Ana"));

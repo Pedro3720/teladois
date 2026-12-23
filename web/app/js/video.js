@@ -3,6 +3,8 @@ import { createSync } from './sync.js';
 const API = 'https://www.youtube.com/iframe_api';
 const LEAD_KEY = 'teladois.video.lead';
 const DETAIL_MS = 8_000;
+const ROUGH_MS = 30_000;          // o ajuste é um palpite: tempo para a pessoa acertar
+const MAX_OFFSET_MS = 1_800_000;
 const RETRY_MS = 60_000;          // sem internet: tenta de novo logo
 const REFUSED_MS = 10 * 60_000;   // o YouTube recusou este vídeo
 const START_MS = 30_000;          // tempo para o player abrir e começar
@@ -27,7 +29,7 @@ const loadApi = () => (apiReady ??= new Promise((resolve, reject) => {
 // Vídeo do podcast no lugar da capa. Mudo: o som é o do PC. Em qualquer dúvida ou erro, volta a capa.
 export function startVideo($, { send, position, isShown, onActive }) {
   const body = document.body;
-  let video = null;        // { id, title, offsetMs }
+  let video = null;        // { id, title, offsetMs, rough }
   let player = null;
   let playerId = '';
   let ready = false;
@@ -39,6 +41,7 @@ export function startVideo($, { send, position, isShown, onActive }) {
   let failedId = '';
   let retryAt = 0;
   let detailTimer = null;
+  let askedFor = '';       // vídeo em que o ajuste já foi pedido
   let reportedAt = 0;
   const savedLead = Number(localStorage.getItem(LEAD_KEY));
   const sync = createSync({ lead: savedLead > 0 && savedLead <= 3 ? savedLead : 0.8, onLead: (v) => localStorage.setItem(LEAD_KEY, v.toFixed(2)) });
@@ -46,11 +49,14 @@ export function startVideo($, { send, position, isShown, onActive }) {
   function detail(on) {
     clearTimeout(detailTimer);
     body.classList.toggle('is-video-detail', on);
-    if (on) detailTimer = setTimeout(() => detail(false), DETAIL_MS);
+    if (on) detailTimer = setTimeout(() => detail(false), video?.rough ? ROUGH_MS : DETAIL_MS);
   }
 
   function show(on) {
-    if (body.classList.toggle('has-video', on)) return;
+    if (body.classList.toggle('has-video', on)) {
+      if (video.rough && askedFor !== video.id) { askedFor = video.id; detail(true); }
+      return;
+    }
     detail(false);
     onActive(false);
   }
@@ -87,6 +93,7 @@ export function startVideo($, { send, position, isShown, onActive }) {
         playerVars: {
           autoplay: 1, mute: 1, controls: 0, playsinline: 1, rel: 0, disablekb: 1, fs: 0, iv_load_policy: 3,
           start: Math.max(0, Math.floor(wanted() ?? 0)), origin: location.origin,
+          ...(video.rough ? { cc_load_policy: 1 } : {}),   // a legenda serve de guia para acertar
         },
         events: {
           onReady: () => { if (player === mine) { ready = true; aliveAt = Date.now(); mine.mute(); tick(); } },
@@ -171,7 +178,10 @@ export function startVideo($, { send, position, isShown, onActive }) {
 
   function renderOffset() {
     const s = (video?.offsetMs ?? 0) / 1000;
-    $('video-offset').textContent = s === 0 ? 'Vídeo no tempo' : `Vídeo ${s > 0 ? '+' : '-'}${Math.abs(s).toFixed(1).replace('.', ',')} s`;
+    const abs = Math.abs(s);
+    const text = abs < 60 ? `${abs.toFixed(1)} s` : `${Math.floor(abs / 60)}:${(abs % 60).toFixed(1).padStart(4, '0')}`;
+    $('video-offset').textContent = s === 0 ? 'No tempo' : `${s > 0 ? '+' : '-'}${text.replace('.', ',')}`;
+    body.classList.toggle('is-video-rough', video?.rough === true);
   }
 
   // Cada toque com as informações abertas renova os 8 s; no próprio vídeo, o clique abre e fecha.
@@ -180,7 +190,8 @@ export function startVideo($, { send, position, isShown, onActive }) {
   document.addEventListener('click', (e) => {
     const step = Number(e.target.closest('[data-offset]')?.dataset.offset);
     if (!step || !video) return;
-    video.offsetMs = Math.max(-600_000, Math.min(600_000, video.offsetMs + step));
+    video.offsetMs = Math.max(-MAX_OFFSET_MS, Math.min(MAX_OFFSET_MS, video.offsetMs + step));
+    video.rough = false;
     renderOffset();
     send({ type: 'videoOffset', id: video.id, ms: video.offsetMs });
     tick();
@@ -192,7 +203,7 @@ export function startVideo($, { send, position, isShown, onActive }) {
   return {
     onMessage(msg) {
       if (msg.type !== 'video') return;
-      video = msg.id ? { id: msg.id, title: msg.title, offsetMs: msg.offsetMs ?? 0 } : null;
+      video = msg.id ? { id: msg.id, title: msg.title, offsetMs: msg.offsetMs ?? 0, rough: msg.rough === true } : null;
       renderOffset();
       tick();
     },

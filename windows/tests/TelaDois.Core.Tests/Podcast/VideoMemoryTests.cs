@@ -50,6 +50,18 @@ public sealed class VideoMemoryTests : IDisposable
     }
 
     [Fact]
+    public void Nao_achado_pela_regra_velha_e_esquecido()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(File1, """{"Episodes":{"a":{"VideoId":null,"ChannelId":null,"At":"2026-12-22T12:00:00+00:00"},"b":{"VideoId":"aaaaaaaaaaa","ChannelId":"c","At":"2026-12-22T12:00:00+00:00"}},"VideoOffsets":{},"ChannelOffsets":{}}""");
+        var memory = new VideoMemory(File1, _ => { });
+        Assert.Null(memory.Find("a"));
+        Assert.Equal(0, memory.Find("b")!.OpeningMs);
+        memory.Remember("c", null, Now);
+        Assert.NotNull(new VideoMemory(File1, _ => { }).Find("c"));
+    }
+
+    [Fact]
     public void Apaga_os_mais_antigos()
     {
         var memory = new VideoMemory(null, _ => { });

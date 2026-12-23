@@ -13,10 +13,15 @@ public sealed class VideoMemory
 {
     public const int MaxEpisodes = 500;
 
-    public sealed record Entry(string? VideoId, string? ChannelId, DateTimeOffset At);
+    /// <summary>Muda quando a escolha do vídeo muda: os "não achei" da regra velha são esquecidos.</summary>
+    private const int Rule = 2;
+
+    /// <param name="OpeningMs">Ver <see cref="VideoMatcher.OpeningMs"/>.</param>
+    public sealed record Entry(string? VideoId, string? ChannelId, DateTimeOffset At, int OpeningMs = 0);
 
     private sealed class Data
     {
+        public int Rule { get; set; }
         public Dictionary<string, Entry> Episodes { get; set; } = [];
         public Dictionary<string, int> VideoOffsets { get; set; } = [];
         public Dictionary<string, int> ChannelOffsets { get; set; } = [];
@@ -45,11 +50,11 @@ public sealed class VideoMemory
         }
     }
 
-    public void Remember(string key, VideoCandidate? video, DateTimeOffset now)
+    public void Remember(string key, VideoCandidate? video, DateTimeOffset now, int openingMs = 0)
     {
         lock (_gate)
         {
-            _data.Episodes[key] = new Entry(video?.Id, video?.ChannelId, now);
+            _data.Episodes[key] = new Entry(video?.Id, video?.ChannelId, now, openingMs);
             foreach (var old in _data.Episodes.OrderByDescending(e => e.Value.At).Skip(MaxEpisodes).Select(e => e.Key).ToList())
             {
                 if (_data.Episodes.Remove(old, out var gone) && gone.VideoId is { } id)
@@ -58,6 +63,15 @@ public sealed class VideoMemory
                 }
             }
             Save();
+        }
+    }
+
+    /// <summary>O ajuste que a pessoa fez neste vídeo.</summary>
+    public int? OwnOffset(string videoId)
+    {
+        lock (_gate)
+        {
+            return _data.VideoOffsets.TryGetValue(videoId, out var own) ? own : null;
         }
     }
 
@@ -92,6 +106,14 @@ public sealed class VideoMemory
                 && JsonSerializer.Deserialize<Data>(File.ReadAllText(_path)) is { Episodes: not null, VideoOffsets: not null, ChannelOffsets: not null } data
                 && data.Episodes.Values.All(e => e is not null))
             {
+                if (data.Rule != Rule)
+                {
+                    data.Rule = Rule;
+                    foreach (var missing in data.Episodes.Where(e => e.Value.VideoId is null).Select(e => e.Key).ToList())
+                    {
+                        data.Episodes.Remove(missing);
+                    }
+                }
                 return data;
             }
         }
@@ -99,7 +121,7 @@ public sealed class VideoMemory
         {
             _log($"vídeo: memória ilegível, começando outra ({e.GetType().Name})");
         }
-        return new Data();
+        return new Data { Rule = Rule };
     }
 
     private void Save()

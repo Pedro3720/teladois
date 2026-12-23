@@ -157,7 +157,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; bo
 /* Enquanto carrega, o player já tem tamanho mas não aparece: a capa continua na tela. */
 .video { position: absolute; left: 0; top: 0; width: min(100dvh * 16 / 9, 100vw - 34dvh); height: 100dvh; visibility: hidden; display: grid; place-items: center; background: #000; }
 .video iframe { width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; pointer-events: none; }
-.video-sync { display: none; }
+.video-sync, .video-hint { display: none; }
+.is-video-detail.is-video-rough .track-artist { display: none; }
+.is-video-detail.is-video-rough .video-hint { display: block; margin: 1.5dvh 0 0; font-size: 6.2dvh; color: var(--accent); }
 .has-video .cover, .has-video .dots:has([data-dot="music"].is-active) { display: none; }
 .has-video .video { position: static; width: auto; visibility: visible; }
 .has-video .page-music { grid-template-columns: min(100dvh * 16 / 9, 100vw - 34dvh) minmax(0, 1fr); }
@@ -168,8 +170,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; bo
 .is-video-detail .controls { flex: none; flex-direction: row; }
 .is-video-detail .ctrl { width: 13dvh; }
 .is-video-detail .track-title { font-size: 7.5dvh; }
-.is-video-detail .video-sync { display: flex; align-items: center; justify-content: space-between; font-size: 5dvh; color: var(--muted); }
-.video-sync button { min-width: 64px; min-height: 48px; padding: 0 3dvh; border-radius: 24px; background: #1c1c1e; color: var(--ink); font-size: 5dvh; }
+.is-video-detail .video-sync { display: flex; align-items: center; justify-content: space-between; gap: 1vw; font-size: 5dvh; color: var(--muted); font-variant-numeric: tabular-nums; }
+.video-sync button { min-width: 52px; min-height: 48px; padding: 0 1.5dvh; border-radius: 24px; background: #1c1c1e; color: var(--ink); font-size: 5dvh; }
 
 /* ---------- Tela preta (economia de bateria) ---------- */
 .dim {
