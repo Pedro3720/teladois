@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { startFakePc } from './fake-pc.js';
 
 // Quarta-feira, 14/10/2026, 10:51 em São Paulo.
 const START = new Date('2026-10-14T10:51:30-03:00');
@@ -85,4 +86,22 @@ test('sem o PC só o relógio aparece', async ({ page }) => {
   await open(page);
   await expect(page.locator('body')).toHaveClass(/is-offline/);
   await expect(page.getByTestId('page-music')).toBeHidden();
+});
+
+test('página parada fora do lugar volta sozinha, mas não com o dedo na tela', async ({ page }) => {
+  await page.addInitScript(() => window.addEventListener('scrollend', (e) => e.stopImmediatePropagation(), true));
+  const pc = await startFakePc();
+  await page.goto(`/?temp=20&sw=0&ws=${encodeURIComponent(pc.url)}`);
+  await expect(page.locator('body')).not.toHaveClass(/is-offline/);
+  await page.addStyleTag({ content: '.pages { scroll-snap-type: none !important; }' });
+  const left = () => page.getByTestId('pages').evaluate((el) => el.scrollLeft);
+  const right = await page.getByTestId('page-clock').evaluate((el) => el.offsetLeft);
+  const touch = (type, touches) => page.evaluate(([t, n]) => document.dispatchEvent(Object.assign(new Event(t), { touches: Array(n) })), [type, touches]);
+  await touch('touchstart', 1);
+  await page.getByTestId('pages').evaluate((el) => { el.scrollLeft -= 97; });
+  await page.waitForTimeout(2500);
+  expect(Math.abs((await left()) - (right - 97))).toBeLessThanOrEqual(1);
+  await touch('touchend', 0);
+  await expect.poll(left).toBe(right);
+  await pc.close();
 });

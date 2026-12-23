@@ -28,6 +28,16 @@ export function startPages($, { onChange = () => {} } = {}) {
     onChange();
   }, { passive: true });
   pages.addEventListener('scrollend', align);
+  // No A12 a página já ficou parada no meio do caminho sem nenhum aviso: confere de tempos em tempos.
+  let touching = false;
+  let lastLeft = pages.scrollLeft;
+  for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+    document.addEventListener(type, (e) => { touching = e.touches.length > 0; }, { passive: true, capture: true });
+  }
+  setInterval(() => {
+    if (!touching && pages.scrollLeft === lastLeft) align();
+    lastLeft = pages.scrollLeft;
+  }, 1000);
   new ResizeObserver(() => { refresh(); width = pages.clientWidth; }).observe(pages);
   refresh();
   return { refresh, isShown: (id) => shown.dataset.testid === id };
