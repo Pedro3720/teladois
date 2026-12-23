@@ -101,6 +101,21 @@ A captura da janela saiu preta em duas tentativas com o episódio tocando e most
 - **Nos celulares:** relógio sem corte no A54 e no A12, com a letra em 150%.
 - **Sincronia (aceite da 7d-3):** três podcasts com durações diferentes, um deles com o vídeo mais curto; cinco pontos em cada; diferença de até 0,5 s; dez pulos seguidos, pausa longa e velocidade 1,5x. Medir também processador e memória do PC com o vídeo ligado e desligado.
 
+### Resultado do aceite da 7d-3 (22/12/2026)
+
+| Medida | Resultado |
+| --- | --- |
+| Diferença entre áudio e vídeo ao longo do episódio | três podcasts, 3 ou 4 pontos em cada, variação de até 0,5 s |
+| Tocando, nos dois celulares | até 0,1 s do ponto |
+| Dez pulos seguidos em 1x | até 0,2 s para frente; para trás, até 0,9 s logo após e menos de 0,1 s em cerca de 30 s |
+| Velocidade 1,5x | até 0,1 s, também depois de pulos; leva cerca de 20 s para acertar ao abrir |
+| Pausa de cerca de 7 min | 0,3 s na volta e menos de 0,1 s em 10 s, nos dois |
+| PC com o vídeo ligado | 0,02% de processador e 98 MB no TelaDois |
+| Temperatura em 30 min, no cabo, parte sem vídeo | A12 até 29,1 °C, A54 até 27,9 °C |
+| Internet em 1,5x, amostra de 1 min por celular | 22 a 25 MB por minuto, perto de 1,4 GB por hora em cada um |
+
+Não testado em aparelho real: vídeo mais curto que o episódio, anúncio no meio e o quinto ponto de cada episódio.
+
 ## 8. Fora do escopo
 
 Marcar tarefa como feita, criar compromisso, vídeo com som no celular, detecção automática de anúncio e iPhone.
