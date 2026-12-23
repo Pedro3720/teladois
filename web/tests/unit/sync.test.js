@@ -115,6 +115,20 @@ test('pausar no meio do acerto devolve a velocidade', () => {
   assert.equal(w.state, 2);
 });
 
+test('página escondida no meio do acerto não desliga a correção por velocidade', () => {
+  const w = world().run(3);
+  w.pc += 2;
+  w.run(1);
+  w.now += 30_000; w.pc += 30; w.state = 2;   // o video.js pausa e para de chamar
+  w.run(20);
+  assert.equal(w.speed, null);
+  const before = w.seeks.length;
+  w.video -= 1;
+  w.run(10);
+  assert.equal(w.seeks.length, before);
+  assert.ok(w.error() <= 0.3, `erro ${w.error()}`);
+});
+
 test('mudar a velocidade no PC no meio do acerto', () => {
   const w = world().run(3);
   w.pc += 2;

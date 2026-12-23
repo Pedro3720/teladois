@@ -40,6 +40,7 @@ export function startVideo($, { send, position, isShown, onActive }) {
   let askedAt = 0;
   let failedId = '';
   let retryAt = 0;
+  let retriedAt = 0;
   let detailTimer = null;
   let askedFor = '';       // vídeo em que o ajuste já foi pedido
   let reportedAt = 0;
@@ -119,8 +120,11 @@ export function startVideo($, { send, position, isShown, onActive }) {
   function rateFits(rate, now) {
     if (askedRate !== rate) {
       askedRate = rate;
-      askedAt = now;
-      if (player.getPlaybackRate() !== rate) player.setPlaybackRate(rate);
+      askedAt = retriedAt = now;
+      player.setPlaybackRate(rate);
+    } else if (!sync.nudging() && player.getPlaybackRate() !== rate && now - retriedAt > 1_000) {
+      retriedAt = now;   // o player às vezes responde atrasado: pede de novo
+      player.setPlaybackRate(rate);
     }
     return sync.nudging() || player.getPlaybackRate() === rate || now - askedAt < 2_000;
   }

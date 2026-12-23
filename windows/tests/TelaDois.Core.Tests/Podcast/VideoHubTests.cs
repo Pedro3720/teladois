@@ -277,6 +277,18 @@ public sealed class VideoHubTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Video_mais_curto_comeca_em_zero_para_aparecer_logo()
+    {
+        _source.Raise(Episode("Ana Maria", 70));
+        await Until(() => _hub.Snapshot() is not null);
+        Assert.Equal((0, true), (_hub.Snapshot()!.OffsetMs, _hub.Snapshot()!.Rough));
+        _hub.SetOffset(A, 500);
+        _source.Raise(Episode("Bia"));
+        await Until(() => _hub.Snapshot()?.VideoId == B);
+        Assert.Equal(0, _hub.Snapshot()!.OffsetMs);
+    }
+
+    [Fact]
     public async Task Ajuste_fica_no_video_e_vira_sugestao_para_o_canal()
     {
         _source.Raise(Episode("Ana"));

@@ -307,7 +307,7 @@ public sealed class VideoHub
             // A abertura muda a cada episódio: o ajuste dela não serve de sugestão para o canal.
             _channel = openingMs == 0 ? channel : null;
             _current = openingMs != 0 && _memory.OwnOffset(videoId!) is null
-                ? new PodcastVideo(title, videoId!, openingMs, Rough: true)
+                ? new PodcastVideo(title, videoId!, Math.Max(0, openingMs), Rough: true) // mais curto: negativo, ele nem apareceria no começo
                 : new PodcastVideo(title, videoId!, _memory.OffsetFor(videoId!, _channel));
         }
         Changed?.Invoke();

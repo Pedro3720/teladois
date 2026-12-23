@@ -88,6 +88,33 @@ test('mudo, no ponto certo, e só existe com a página Música à vista', async 
   expect((await player(page)).count).toBe(1);
 });
 
+test('depois de acertar pela velocidade o vídeo volta a 1x e continua na tela', async ({ page }) => {
+  await open(page);
+  await settles(page, since(600));
+  await expect.poll(async () => (await player(page)).rate).toBe(1);
+  pc.send(episode({ positionMs: 640_000 }));
+  await settles(page, since(640));
+  pc.sendVideo(video({ offsetMs: 2_000 }));
+  await expect.poll(async () => (await player(page)).rate).toBeGreaterThan(1);
+  await goTo(page, 'page-clock');
+  await page.waitForTimeout(2_500);
+  await goTo(page, 'page-music');
+  await expect.poll(async () => { const p = await player(page); return p.state === 1 && p.rate; }, { timeout: 12_000 }).toBe(1);
+  await page.waitForTimeout(3_000);
+  expect((await player(page)).rate).toBe(1);
+  await expect(frame(page)).toBeVisible();
+});
+
+test('player que ignora o primeiro pedido de velocidade recebe outro', async ({ page }) => {
+  await open(page);
+  await settles(page, since(600));
+  await expect.poll(async () => (await player(page)).rate).toBe(1);
+  await page.evaluate(() => { const p = window.__yt.players.at(-1); const real = p.setPlaybackRate.bind(p); let n = 0; p.setPlaybackRate = (r) => { if (n++ > 0) real(r); }; });
+  pc.send(episode({ positionMs: 605_000, rate: 1.5 }));
+  await expect.poll(async () => (await player(page)).rate).toBeGreaterThanOrEqual(1.5);
+  await expect(frame(page)).toBeVisible();
+});
+
 test('pausa, pulo e velocidade do PC chegam ao vídeo', async ({ page }) => {
   await open(page);
   await settles(page, since(600));

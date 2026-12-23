@@ -13,8 +13,8 @@ public sealed class VideoMemory
 {
     public const int MaxEpisodes = 500;
 
-    /// <summary>Muda quando a escolha do vídeo muda: os "não achei" da regra velha são esquecidos.</summary>
-    private const int Rule = 3;
+    /// <summary>Muda quando a escolha do vídeo muda: os "não achei" e os de duração diferente são procurados de novo (o ajuste da pessoa fica).</summary>
+    private const int Rule = 4;
 
     /// <param name="OpeningMs">Ver <see cref="VideoMatcher.OpeningMs"/>.</param>
     public sealed record Entry(string? VideoId, string? ChannelId, DateTimeOffset At, int OpeningMs = 0);
@@ -109,7 +109,7 @@ public sealed class VideoMemory
                 if (data.Rule != Rule)
                 {
                     data.Rule = Rule;
-                    foreach (var missing in data.Episodes.Where(e => e.Value.VideoId is null).Select(e => e.Key).ToList())
+                    foreach (var missing in data.Episodes.Where(e => e.Value.VideoId is null || e.Value.OpeningMs != 0).Select(e => e.Key).ToList())
                     {
                         data.Episodes.Remove(missing);
                     }

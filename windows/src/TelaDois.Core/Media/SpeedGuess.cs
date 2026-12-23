@@ -29,6 +29,12 @@ public sealed class SpeedGuess
             }
             _candidate = null;
         }
+        else if (read.Duration < LongTrack && _last.Duration >= LongTrack)
+        {
+            // O Windows às vezes manda o título novo ainda com a duração velha.
+            _rate = 1;
+            _candidate = null;
+        }
         else if (read.Playback != MediaPlayback.Playing || _last.Playback != MediaPlayback.Playing)
         {
             _candidate = null;
@@ -49,7 +55,7 @@ public sealed class SpeedGuess
             return;
         }
         var measured = advanced / elapsed;
-        var rounded = Math.Round(measured, 1);
+        var rounded = Math.Round(Math.Round(measured * 20) / 20, 2); // de 0,05 em 0,05
         if (rounded is < Min or > Max || Math.Abs(measured - rounded) > Tolerance)
         {
             _candidate = null;

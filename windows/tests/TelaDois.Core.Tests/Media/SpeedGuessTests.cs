@@ -23,6 +23,7 @@ public class SpeedGuessTests
     [InlineData(6.756, 1.5)]
     [InlineData(5.411, 1.2)]
     [InlineData(3.602, 0.8)]
+    [InlineData(5.63, 1.25)]
     [InlineData(4.504, 1)]
     public void Duas_medidas_iguais_dao_a_velocidade(double advance, double expected)
     {
@@ -67,6 +68,7 @@ public class SpeedGuessTests
         _title = "Outro episódio";
         Assert.Equal(1.5, Read(1, 0));
         _title = "Música";
+        Read(1, 0); // o título chega antes da duração
         _minutes = 3;
         Assert.Equal(1, Read(1, 0));
     }

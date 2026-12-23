@@ -53,10 +53,12 @@ public sealed class VideoMemoryTests : IDisposable
     public void Nao_achado_pela_regra_velha_e_esquecido()
     {
         Directory.CreateDirectory(_dir);
-        File.WriteAllText(File1, """{"Episodes":{"a":{"VideoId":null,"ChannelId":null,"At":"2026-12-22T12:00:00+00:00"},"b":{"VideoId":"aaaaaaaaaaa","ChannelId":"c","At":"2026-12-22T12:00:00+00:00"}},"VideoOffsets":{},"ChannelOffsets":{}}""");
+        File.WriteAllText(File1, """{"Episodes":{"a":{"VideoId":null,"ChannelId":null,"At":"2026-12-22T12:00:00+00:00"},"b":{"VideoId":"aaaaaaaaaaa","ChannelId":"c","At":"2026-12-22T12:00:00+00:00"},"d":{"VideoId":"bbbbbbbbbbb","ChannelId":"c","At":"2026-12-22T12:00:00+00:00","OpeningMs":400000}},"VideoOffsets":{"bbbbbbbbbbb":380000},"ChannelOffsets":{}}""");
         var memory = new VideoMemory(File1, _ => { });
         Assert.Null(memory.Find("a"));
         Assert.Equal(0, memory.Find("b")!.OpeningMs);
+        Assert.Null(memory.Find("d"));
+        Assert.Equal(380_000, memory.OwnOffset("bbbbbbbbbbb"));
         memory.Remember("c", null, Now);
         Assert.NotNull(new VideoMemory(File1, _ => { }).Find("c"));
     }

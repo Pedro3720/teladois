@@ -9,6 +9,7 @@ const PLAY_GAP = 2_000;
 // Perto do ponto, o salto erra mais do que conserta (no A54 a demora dele variou 1,6 s): muda a velocidade até encostar.
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const CLOSE = 0.1;
+const HIDDEN_MS = 2_000;   // sem passos por mais que isso, a página estava escondida
 const NUDGE_MS = 20_000;   // se em 20 s não encostou, a velocidade não pegou: salta
 
 export function createSync({ lead = 0.8, onLead = () => {} } = {}) {
@@ -20,21 +21,24 @@ export function createSync({ lead = 0.8, onLead = () => {} } = {}) {
   let misses = 0;
   let nudge = null;        // { base, dir, since } enquanto a velocidade está mudada
   let nudgeFailed = false;
+  let lastStep = -Infinity;
   let expected = null;     // onde o PC estaria se ninguém tivesse pulado
 
   function step({ now, target, current, wantPlaying, state, rate }) {
     const moved = expected ? Math.abs(target - (expected.target + (wantPlaying ? ((now - expected.now) / 1000) * rate : 0))) : 0;
     const jumped = moved > JUMP;
-    if (moved > 0.25) { measuring = false; nudgeFailed = false; }   // o ajuste mudou no meio: não dá para medir este salto
+    const hidden = now - lastStep > HIDDEN_MS;
+    lastStep = now;
+    if (moved > 0.25) { measuring = false; nudgeFailed = false; if (nudge) nudge.since = now; }   // o ajuste mudou no meio: não dá para medir este salto
     expected = { now, target };
     if (jumped) misses = 0;   // pulo da pessoa: vale na hora, mesmo depois de saltos que não pegaram
     if (nudge && nudge.base !== rate) nudge = null;   // o PC mudou de velocidade, e ela já foi trocada
     if (nudge) {
       const left = (target - current) * nudge.dir;
       const late = now - nudge.since > NUDGE_MS;
-      if (wantPlaying && left > CLOSE && left <= JUMP * 1.5 && !late) return state === 1 || state === 3 ? null : { play: true };
+      if (wantPlaying && left > CLOSE && left <= JUMP * 1.5 && !late && !hidden) return state === 1 || state === 3 ? null : { play: true };
       nudge = null;
-      nudgeFailed = late;
+      nudgeFailed = late && !hidden;
       return { speed: rate };
     }
     if (!wantPlaying) {
