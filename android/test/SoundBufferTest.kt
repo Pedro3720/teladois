@@ -36,7 +36,7 @@ fun soundTests() {
     test("depois de secar, volta a encher antes de tocar") {
         val buffer = SoundBuffer()
         buffer.add(pcm(SoundBuffer.START) { 1 })
-        while (buffer.take() != null) Unit
+        while (true) if (buffer.take() == null) break
         buffer.add(pcm(Pcm.BLOCK) { 1 })
         same(null, buffer.take())
         buffer.add(pcm(SoundBuffer.START) { 1 })
