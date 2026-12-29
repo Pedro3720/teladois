@@ -69,9 +69,13 @@ fun soundTests() {
         val buffer = SoundBuffer()
         repeat(20) { buffer.growTarget() }
         buffer.add(pcm(SoundBuffer.MAX_TARGET + Pcm.frames(20)) { 1 })
+        var ahead = 0 // o PC manda conforme o tempo que o som levou para tocar
         repeat(3_000) {
-            buffer.take()
-            buffer.add(pcm(Pcm.BLOCK) { 1 })
+            ahead += buffer.take()!!.size / 2
+            while (ahead >= Pcm.BLOCK) {
+                buffer.add(pcm(Pcm.BLOCK) { 1 })
+                ahead -= Pcm.BLOCK
+            }
         }
         same(0, buffer.drops)
         same(true, buffer.queued in Pcm.frames(55)..Pcm.frames(75))
