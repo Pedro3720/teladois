@@ -19,10 +19,18 @@ class SoundPlayer : Closeable {
     @Volatile private var failed = false
     @Volatile private var outputMs = 0
     @Volatile private var gaps = 0
+    @Volatile private var starvedAt = 0L // quando a saída esvaziou; 0 = tocando
     private val player = thread(name = "teladois-som-toca") { play() }
 
     fun add(pcm: ByteArray) {
         if (failed) throw IOException("a saída de som parou")
+        val starved = starvedAt
+        // Som de verdade logo depois da falta: foi atraso do PC, não silêncio.
+        if (starved != 0L && System.nanoTime() - starved < LATE_NS && pcm.any { it != 0.toByte() }) {
+            starvedAt = 0
+            gaps++
+            buffer.growTarget()
+        }
         buffer.add(pcm)
         synchronized(lock) { lock.notifyAll() }
     }
@@ -43,27 +51,39 @@ class SoundPlayer : Closeable {
             var written = 0L
             var blocks = 0
             var muted = false
-            var dry = true // a fila secou: a falha da saída é só o silêncio do PC
+            var dry = true // a saída esvaziou
+            var rested = true // esvaziou desde a última conferência: a falha dela não é falta de folga
             var underruns = 0
+            var emptyAt = 0L
             while (!closed) {
                 val block = buffer.take()
                 if (block == null) {
-                    dry = true
-                    synchronized(lock) { if (!closed) lock.wait(WAIT_MS) }
+                    val now = System.nanoTime()
+                    if (emptyAt == 0L) emptyAt = now
+                    if (!dry && now - emptyAt > track.bufferSizeInFrames * 1_000_000_000L / Pcm.RATE) {
+                        dry = true
+                        buffer.refill()
+                        starvedAt = now
+                    }
+                    synchronized(lock) { if (!closed) lock.wait(if (dry) WAIT_MS else SHORT_WAIT_MS) }
                     continue
                 }
+                emptyAt = 0
+                starvedAt = 0
+                rested = rested || dry
+                dry = false
                 if (blocks++ % CHECK_BLOCKS == 0) {
                     val call = SpeakerService.inCall()
                     if (call != muted) track.setVolume(if (call) 0f else 1f)
                     muted = call
                     outputMs = waiting(written)
                     val now = track.underrunCount
-                    if (now > underruns && !dry) {
+                    if (now > underruns && !rested) {
                         gaps += now - underruns
                         growOutput()
                     }
                     underruns = now
-                    dry = false
+                    rested = false
                 }
                 val count = track.write(block, 0, block.size)
                 if (count < 0) throw IOException("erro $count")
@@ -121,6 +141,8 @@ class SoundPlayer : Closeable {
         const val SLOW_OUTPUT_MS = 40
         const val MAX_OUTPUT_MS = 80
         const val WAIT_MS = 100L
+        const val SHORT_WAIT_MS = 5L
+        const val LATE_NS = 200_000_000L
         const val CHECK_BLOCKS = 50 // meio segundo
     }
 }

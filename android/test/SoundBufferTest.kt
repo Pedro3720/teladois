@@ -33,19 +33,22 @@ fun soundTests() {
         same(setOf<Short>(-12345), block.filterIndexed { i, _ -> i % 2 == 0 }.toSet())
         same(setOf<Short>(12345), block.filterIndexed { i, _ -> i % 2 == 1 }.toSet())
     }
-    test("depois de secar, volta a encher antes de tocar") {
+    test("uma falta curta continua na hora; com a saída vazia, enche de novo") {
         val buffer = SoundBuffer()
         buffer.add(pcm(SoundBuffer.START) { 1 })
         while (true) if (buffer.take() == null) break
         buffer.add(pcm(Pcm.BLOCK) { 1 })
+        same(true, buffer.take() != null)
+        buffer.refill()
+        buffer.add(pcm(SoundBuffer.START - Pcm.BLOCK) { 1 })
         same(null, buffer.take())
-        buffer.add(pcm(SoundBuffer.START) { 1 })
+        buffer.add(pcm(Pcm.BLOCK) { 1 })
         same(true, buffer.take() != null)
     }
     test("uma saída maior pede mais som antes de começar, sem passar do limite") {
         val buffer = SoundBuffer()
         buffer.setOutput(Pcm.frames(60))
-        buffer.add(pcm(Pcm.frames(79)) { 1 })
+        buffer.add(pcm(Pcm.frames(89)) { 1 })
         same(null, buffer.take())
         buffer.add(pcm(Pcm.frames(1)) { 1 })
         same(true, buffer.take() != null)
@@ -61,6 +64,17 @@ fun soundTests() {
             repeat(4) { buffer.take() }
         }
         same(0, buffer.drops)
+    }
+    test("com o PC atrasando, o alvo cresce até o máximo e a fila o acompanha") {
+        val buffer = SoundBuffer()
+        repeat(20) { buffer.growTarget() }
+        buffer.add(pcm(SoundBuffer.MAX_TARGET + Pcm.frames(20)) { 1 })
+        repeat(3_000) {
+            buffer.take()
+            buffer.add(pcm(Pcm.BLOCK) { 1 })
+        }
+        same(0, buffer.drops)
+        same(true, buffer.queued in Pcm.frames(55)..Pcm.frames(75))
     }
     test("o excesso sai de uma vez e é contado") {
         val buffer = SoundBuffer()
@@ -95,7 +109,7 @@ fun soundTests() {
             }
             same(0, dry)
             same(0, buffer.drops)
-            same(true, highest <= Pcm.frames(50))
+            same(true, highest <= Pcm.frames(65))
         }
     }
     test("a correção não cria estalos") {

@@ -13,7 +13,7 @@ object Pcm {
 
 /**
  * Fila entre o cabo e a saída de som. Cada placa de som tem o próprio relógio, então a fila cresceria ou secaria aos poucos:
- * cada bloco sai com até [MAX_STRETCH] quadros a mais ou a menos para ela ficar em [TARGET]. Sem nada do Android.
+ * cada bloco sai com até [MAX_STRETCH] quadros a mais ou a menos para ela ficar no alvo. Sem nada do Android.
  */
 class SoundBuffer {
     private val left = ShortArray(CAPACITY)
@@ -21,7 +21,8 @@ class SoundBuffer {
     private var head = 0
     private var size = 0
     private var filling = true
-    private var start = START
+    private var target = TARGET
+    private var output = Pcm.frames(20)
     private var error = 0.0 // suavizado: os blocos chegam até alguns milissegundos antes ou depois
 
     /** Quantas vezes o excesso foi jogado fora desde o começo. */
@@ -32,8 +33,24 @@ class SoundBuffer {
     /** A saída de som guarda [frames] quadros: a fila junta isso a mais antes de começar, porque ela engole tudo de uma vez. */
     @Synchronized
     fun setOutput(frames: Int) {
-        start = minOf(TARGET + frames, LIMIT - Pcm.BLOCK)
+        output = frames
     }
+
+    /** A saída também esvaziou: junta som de novo antes de voltar a tocar. */
+    @Synchronized
+    fun refill() {
+        filling = true
+    }
+
+    /** O PC atrasou e o som falhou: guarda um pouco mais daqui para a frente. */
+    @Synchronized
+    fun growTarget() {
+        target = minOf(target + Pcm.BLOCK, MAX_TARGET)
+    }
+
+    private val limit get() = target + SPARE
+
+    private val start get() = minOf(target + output, limit - Pcm.BLOCK)
 
     @get:Synchronized
     val queued: Int get() = size
@@ -48,8 +65,8 @@ class SoundBuffer {
             right[tail] = sample(pcm, at + 2)
             size++
         }
-        if (size > LIMIT) {
-            skip(size - TARGET)
+        if (size > limit) {
+            skip(size - target)
             error = 0.0
             drops++
         }
@@ -59,12 +76,14 @@ class SoundBuffer {
         }
     }
 
-    /** O próximo bloco pronto para tocar, ou null enquanto a fila enche (começo ou volta do silêncio). */
+    /**
+     * O próximo bloco pronto para tocar, ou null se não há um inteiro ou se a fila está enchendo. Uma falta curta não reinicia
+     * o enchimento, porque a saída ainda tem som guardado: quem toca chama [refill] se ela esvaziar.
+     */
     @Synchronized
     fun take(): ShortArray? {
-        if (!filling && size < Pcm.BLOCK) filling = true
-        if (filling) return null
-        error += (size - TARGET - error) / SMOOTH
+        if (filling || size < Pcm.BLOCK) return null
+        error += (size - target - error) / SMOOTH
         val extra = Math.round(-error / GAIN).toInt().coerceIn(-MAX_STRETCH, MAX_STRETCH)
         val out = stretched(Pcm.BLOCK + extra)
         skip(Pcm.BLOCK)
@@ -96,11 +115,13 @@ class SoundBuffer {
 
     companion object {
         const val MAX_STRETCH = 2
-        val TARGET = Pcm.frames(20)
+        val TARGET = Pcm.frames(30)
+        val MAX_TARGET = Pcm.frames(60)
 
         /** Antes de tocar, com uma saída de 20 ms. */
-        val START = Pcm.frames(40)
-        val LIMIT = Pcm.frames(120)
+        val START = Pcm.frames(50)
+        private val SPARE = Pcm.frames(100)
+        val LIMIT = TARGET + SPARE
         private const val CAPACITY = Pcm.RATE
         private const val SMOOTH = 50
         private const val GAIN = 100
