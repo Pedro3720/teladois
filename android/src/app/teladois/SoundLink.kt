@@ -89,8 +89,11 @@ object SoundLink {
                 taken
             }
             socket.soTimeout = SILENCE_MS
-            socket.outputStream.write(opening)
-            receive(DataInputStream(socket.inputStream.buffered(MAX_BLOCK)), socket.outputStream)
+            // A saída abre antes do código: sem ela o PC não pode achar que está tocando.
+            SoundPlayer().use { player ->
+                socket.outputStream.write(opening)
+                receive(DataInputStream(socket.inputStream.buffered(MAX_BLOCK)), socket.outputStream, player)
+            }
         } catch (e: Exception) {
             // Cabo solto ou saída de som com falha: a Central abre de novo.
             Log.w("TelaDois", "som encerrado: ${e.message}")
@@ -101,18 +104,16 @@ object SoundLink {
         }
     }
 
-    private fun receive(input: DataInputStream, output: OutputStream) {
-        SoundPlayer().use { player ->
-            while (true) {
-                val frame = Link.read(input, MAX_BLOCK)
-                when (frame.type) {
-                    Link.SOUND -> player.add(frame.payload)
-                    Link.PING -> {
-                        send(output, Link.encode(Link.PONG, frame.payload))
-                        send(output, player.stats())
-                    }
-                    Link.BYE -> return
+    private fun receive(input: DataInputStream, output: OutputStream, player: SoundPlayer) {
+        while (true) {
+            val frame = Link.read(input, MAX_BLOCK)
+            when (frame.type) {
+                Link.SOUND -> player.add(frame.payload)
+                Link.PING -> {
+                    send(output, Link.encode(Link.PONG, frame.payload))
+                    send(output, player.stats())
                 }
+                Link.BYE -> return
             }
         }
     }

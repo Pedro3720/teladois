@@ -42,6 +42,26 @@ fun soundTests() {
         buffer.add(pcm(SoundBuffer.START) { 1 })
         same(true, buffer.take() != null)
     }
+    test("uma saída maior pede mais som antes de começar, sem passar do limite") {
+        val buffer = SoundBuffer()
+        buffer.setOutput(Pcm.frames(60))
+        buffer.add(pcm(Pcm.frames(79)) { 1 })
+        same(null, buffer.take())
+        buffer.add(pcm(Pcm.frames(1)) { 1 })
+        same(true, buffer.take() != null)
+        val large = SoundBuffer()
+        large.setOutput(Pcm.RATE)
+        large.add(pcm(SoundBuffer.LIMIT) { 1 })
+        same(true, large.take() != null)
+    }
+    test("rajadas de 40 ms depois do silêncio não descartam nada") {
+        val buffer = SoundBuffer()
+        repeat(200) {
+            repeat(4) { buffer.add(pcm(Pcm.BLOCK) { 1 }) }
+            repeat(4) { buffer.take() }
+        }
+        same(0, buffer.drops)
+    }
     test("o excesso sai de uma vez e é contado") {
         val buffer = SoundBuffer()
         buffer.add(pcm(SoundBuffer.LIMIT + 10) { 1 })

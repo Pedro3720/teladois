@@ -21,10 +21,12 @@ import android.os.PowerManager
 class SpeakerService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var awake: PowerManager.WakeLock? = null
+    private var lastStart = 0
 
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStart = startId
         if (intent?.action == STOP) {
             SoundLink.close(byUser = true)
             finish()
@@ -54,10 +56,11 @@ class SpeakerService : Service() {
         super.onDestroy()
     }
 
+    /** Com outra abertura já a caminho, o serviço continua: encerrá-lo agora derrubaria o app inteiro. */
     private fun finish() {
+        if (!stopSelfResult(lastStart)) return
         release()
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
 
     private fun release() {

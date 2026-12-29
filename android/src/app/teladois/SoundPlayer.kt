@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.AudioTimestamp
 import android.os.Process
+import android.util.Log
 import java.io.Closeable
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -17,6 +18,7 @@ class SoundPlayer : Closeable {
     @Volatile private var closed = false
     @Volatile private var failed = false
     @Volatile private var outputMs = 0
+    @Volatile private var gaps = 0
     private val player = thread(name = "teladois-som-toca") { play() }
 
     fun add(pcm: ByteArray) {
@@ -25,7 +27,7 @@ class SoundPlayer : Closeable {
         synchronized(lock) { lock.notifyAll() }
     }
 
-    fun stats(): ByteArray = Link.soundStats(Pcm.ms(buffer.queued), outputMs, track.underrunCount, buffer.drops)
+    fun stats(): ByteArray = Link.soundStats(Pcm.ms(buffer.queued), outputMs, gaps, buffer.drops)
 
     override fun close() {
         closed = true
@@ -41,9 +43,12 @@ class SoundPlayer : Closeable {
             var written = 0L
             var blocks = 0
             var muted = false
+            var dry = true // a fila secou: a falha da saída é só o silêncio do PC
+            var underruns = 0
             while (!closed) {
                 val block = buffer.take()
                 if (block == null) {
+                    dry = true
                     synchronized(lock) { if (!closed) lock.wait(WAIT_MS) }
                     continue
                 }
@@ -52,6 +57,13 @@ class SoundPlayer : Closeable {
                     if (call != muted) track.setVolume(if (call) 0f else 1f)
                     muted = call
                     outputMs = waiting(written)
+                    val now = track.underrunCount
+                    if (now > underruns && !dry) {
+                        gaps += now - underruns
+                        growOutput()
+                    }
+                    underruns = now
+                    dry = false
                 }
                 val count = track.write(block, 0, block.size)
                 if (count < 0) throw IOException("erro $count")
@@ -60,6 +72,13 @@ class SoundPlayer : Closeable {
         } catch (_: Exception) {
             failed = !closed
         }
+    }
+
+    /** A saída picou com som na fila: este aparelho precisa de mais folga. */
+    private fun growOutput() {
+        val size = track.bufferSizeInFrames
+        val larger = track.setBufferSizeInFrames(minOf(size + Pcm.BLOCK, Pcm.frames(MAX_OUTPUT_MS)))
+        if (larger > size) buffer.setOutput(larger)
     }
 
     /** Milissegundos entre escrever e ouvir, segundo o Android; 0 se ele ainda não sabe. */
@@ -85,16 +104,22 @@ class SoundPlayer : Closeable {
                     .build()
             )
             .setAudioFormat(format)
-            .setBufferSizeInBytes(maxOf(smallest, Pcm.frames(OUTPUT_MS) * Pcm.FRAME_BYTES))
+            .setBufferSizeInBytes(maxOf(smallest, Pcm.frames(MAX_OUTPUT_MS) * Pcm.FRAME_BYTES))
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .build()
-        // O Android arredonda para cima se for pouco para este aparelho.
-        track.setBufferSizeInFrames(Pcm.frames(OUTPUT_MS))
+        // Sem a via rápida (fone Bluetooth, por exemplo), o Android mistura em ciclos maiores e 20 ms não bastam.
+        val fast = track.performanceMode == AudioTrack.PERFORMANCE_MODE_LOW_LATENCY
+        val wanted = if (fast) Pcm.frames(OUTPUT_MS) else (smallest / Pcm.FRAME_BYTES).coerceIn(Pcm.frames(SLOW_OUTPUT_MS), Pcm.frames(MAX_OUTPUT_MS))
+        val real = track.setBufferSizeInFrames(wanted)
+        buffer.setOutput(if (real > 0) real else track.bufferSizeInFrames)
+        Log.i("TelaDois", "som do PC: via rápida $fast, saída de ${Pcm.ms(track.bufferSizeInFrames)} ms")
         return track
     }
 
     private companion object {
         const val OUTPUT_MS = 20
+        const val SLOW_OUTPUT_MS = 40
+        const val MAX_OUTPUT_MS = 80
         const val WAIT_MS = 100L
         const val CHECK_BLOCKS = 50 // meio segundo
     }

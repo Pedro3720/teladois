@@ -21,12 +21,19 @@ class SoundBuffer {
     private var head = 0
     private var size = 0
     private var filling = true
+    private var start = START
     private var error = 0.0 // suavizado: os blocos chegam até alguns milissegundos antes ou depois
 
     /** Quantas vezes o excesso foi jogado fora desde o começo. */
     @get:Synchronized
     var drops = 0
         private set
+
+    /** A saída de som guarda [frames] quadros: a fila junta isso a mais antes de começar, porque ela engole tudo de uma vez. */
+    @Synchronized
+    fun setOutput(frames: Int) {
+        start = minOf(TARGET + frames, LIMIT - Pcm.BLOCK)
+    }
 
     @get:Synchronized
     val queued: Int get() = size
@@ -46,7 +53,7 @@ class SoundBuffer {
             error = 0.0
             drops++
         }
-        if (filling && size >= START) {
+        if (filling && size >= start) {
             filling = false
             error = 0.0
         }
@@ -91,7 +98,7 @@ class SoundBuffer {
         const val MAX_STRETCH = 2
         val TARGET = Pcm.frames(20)
 
-        /** Antes de tocar: o alvo da fila mais o que a saída de som engole de uma vez. */
+        /** Antes de tocar, com uma saída de 20 ms. */
         val START = Pcm.frames(40)
         val LIMIT = Pcm.frames(120)
         private const val CAPACITY = Pcm.RATE

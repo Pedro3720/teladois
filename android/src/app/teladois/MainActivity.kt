@@ -71,9 +71,9 @@ class MainActivity : Activity(), PcScreen {
         askNotifications(savedInstanceState)
     }
 
-    /** O botão Parar do alto-falante fica numa notificação. */
+    /** O botão Parar do alto-falante fica numa notificação. Nunca durante a abertura da segunda tela: o pedido a cobriria. */
     private fun askNotifications(savedInstanceState: Bundle?) {
-        if (Build.VERSION.SDK_INT < 33 || savedInstanceState != null || !SpeakerService.wasUsed(this)) return
+        if (Build.VERSION.SDK_INT < 33 || savedInstanceState != null || intent.hasExtra("codigo") || !SpeakerService.wasUsed(this)) return
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
     }
