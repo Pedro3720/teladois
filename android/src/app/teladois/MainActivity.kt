@@ -1,9 +1,11 @@
 package app.teladois
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.Point
@@ -66,6 +68,14 @@ class MainActivity : Activity(), PcScreen {
         // Uma recriação da tela traz de volta o intent antigo, com um código já usado.
         if (savedInstanceState == null) use(intent)
         panel.loadUrl(PANEL)
+        askNotifications(savedInstanceState)
+    }
+
+    /** O botão Parar do alto-falante fica numa notificação. */
+    private fun askNotifications(savedInstanceState: Bundle?) {
+        if (Build.VERSION.SDK_INT < 33 || savedInstanceState != null || !SpeakerService.wasUsed(this)) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
     }
 
     override fun onNewIntent(intent: Intent) {

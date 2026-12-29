@@ -7,7 +7,7 @@ FERRAMENTAS="$ANDROID_HOME/build-tools/36.0.0"
 ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
 VERSAO="$(tr -d '[:space:]' < versao.txt)"
 rm -rf build && mkdir -p build/dex build/saida
-kotlinc src/app/teladois/LinkProtocol.kt test/LinkProtocolTest.kt -jvm-target 11 -include-runtime -d build/testes.jar
+kotlinc src/app/teladois/LinkProtocol.kt src/app/teladois/SoundBuffer.kt test/*.kt -jvm-target 11 -include-runtime -d build/testes.jar
 java -cp build/testes.jar app.teladois.LinkProtocolTestKt
 kotlinc src -cp "$ANDROID_JAR" -jvm-target 11 -include-runtime -d build/classes.jar
 "$FERRAMENTAS/d8" --release --min-api 29 --lib "$ANDROID_JAR" --output build/dex build/classes.jar

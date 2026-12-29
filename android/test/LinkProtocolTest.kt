@@ -7,7 +7,7 @@ import kotlin.system.exitProcess
 
 private var failures = 0
 
-private fun test(name: String, body: () -> Unit) {
+internal fun test(name: String, body: () -> Unit) {
     try {
         body()
         println("ok: $name")
@@ -17,11 +17,11 @@ private fun test(name: String, body: () -> Unit) {
     }
 }
 
-private fun same(expected: Any?, actual: Any?) {
+internal fun same(expected: Any?, actual: Any?) {
     if (expected != actual) throw AssertionError("esperava $expected, veio $actual")
 }
 
-private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02X".format(it) }
+internal fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02X".format(it) }
 
 private fun bytes(hex: String) = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
@@ -86,5 +86,6 @@ fun main() {
         same(Pair(1600, 719), fit(1600, 720, 1334, 600))
         same(Pair(1000, 500), fit(1000, 800, 200, 100))
     }
+    soundTests()
     if (failures > 0) exitProcess(1)
 }

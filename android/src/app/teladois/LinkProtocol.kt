@@ -14,6 +14,8 @@ object Link {
     const val BYE = 7
     const val VIDEO_END = 8
     const val STATS = 9
+    const val SOUND = 10
+    const val SOUND_STATS = 11
     const val VERSION = 1
     const val VIDEO_HEADER = 9
     private const val MAX_PAYLOAD = 16 * 1024 * 1024
@@ -36,11 +38,15 @@ object Link {
         return encode(STATS, payload.array())
     }
 
+    /** O que o PC anota sobre o som: fila e saída em milissegundos, falhas da saída e descartes da fila. */
+    fun soundStats(queueMs: Int, outputMs: Int, underruns: Int, drops: Int): ByteArray =
+        encode(SOUND_STATS, ByteBuffer.allocate(16).putInt(queueMs).putInt(outputMs).putInt(underruns).putInt(drops).array())
+
     /** A próxima mensagem inteira; lança [IOException] no fim da conexão ou num tamanho impossível. */
-    fun read(input: DataInputStream): Frame {
+    fun read(input: DataInputStream, limit: Int = MAX_PAYLOAD): Frame {
         val type = input.readUnsignedByte()
         val size = input.readInt()
-        if (size !in 0..MAX_PAYLOAD) throw IOException("tamanho inválido: $size")
+        if (size !in 0..limit) throw IOException("tamanho inválido: $size")
         return Frame(type, ByteArray(size).also(input::readFully))
     }
 
